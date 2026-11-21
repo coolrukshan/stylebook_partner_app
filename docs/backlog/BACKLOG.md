@@ -6,9 +6,9 @@
 |---|---|---|---|---|---|---|---|
 | P-01a | Sign in core (tokens, session, interceptors, formatters, router guard) | M | 1 | done (committed fb2042f) | feature/p01-sign-in | None | dev |
 | P-01b | Step-up OTP, role table, Email tab removal, token/ARB fixes | M | 1 | done (folded into P-01d, fdf406f) | feature/p01-sign-in | None | dev |
-| P-01d | Username + password sign-in, backend-enforced OTP step-up, forced password change (plan Rev 3) | M | 1 | changes requested (review: approve with changes, 0 blockers, 1 major) | feature/p01-sign-in | Review; Gaps A-E below | dev |
+| P-01d | Username + password sign-in, backend-enforced OTP step-up, forced password change (plan Rev 3) | M | 1 | done (merged to dev bbdf050) | feature/p01-sign-in | Follow-ups: Retry on offline verify re-sends SMS; multi-salon picker; older `sb_theme.dart` literals | pm |
 | P-01c | Hand-off: update P-02/P-03/P-04 specs for worker-first landing, inline Accept/Decline, Day-view default (step 9b) | M | 1 | done (specs updated; plans P-02/03/04 still contradict, see Decisions 6) | docs only | None | pm |
-| P-02a | Today: adaptive shell (sidebar/floating nav) + `sb_ui` components (SbStatCard, SbSecondaryButton, SbDangerButton, SbCountPill, SbSectionHeader, SbSkeleton, SbEmptyState, SbAvatar) | M | 1 | plan Rev 2 ready | feature/p02-today | P-01 merged to dev | dev |
+| P-02a | Today: adaptive shell (sidebar/floating nav) + `sb_ui` components (SbStatCard, SbSecondaryButton, SbDangerButton, SbCountPill, SbSectionHeader, SbSkeleton, SbEmptyState, SbAvatar) | M | 1 | in-dev | feature/p02-today | None (P-01 merged) | dev |
 | P-02b | Today: data layer (`/v1/partner/today`, booking actions repo, idempotency key per attempt), controller, polling | M | 1 | plan Rev 2 ready | feature/p02-today | P-02a; Gap 1 (action values/decline body) | dev |
 | P-02c | Today: phone UI to PNG, request card, accept/decline panel, states | M | 1 | plan Rev 2 ready | feature/p02-today | P-02b; Decline ships disabled behind `kDeclineReasonSupported` until Gap 1 | dev |
 | P-02d | Today: tablet layout, offline cache banner, goldens 390/1280, ARB | M | 1 | plan Rev 2 ready | feature/p02-today | P-02c | dev |
