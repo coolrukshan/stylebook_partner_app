@@ -90,5 +90,150 @@
   "passwordChanged": "Password changed. Other devices were signed out.",
   "roleOwner": "Owner",
   "roleManager": "Manager",
-  "roleSpecialist": "Specialist"
+  "roleSpecialist": "Specialist",
+  "myBookingsTitle": "My bookings",
+  "scopeAllStaff": "All staff",
+  "scopeMe": "Me",
+  "nextBookingLabel": "Next",
+  "statBookings": "Bookings",
+  "statStillToCome": "Still to come",
+  "statNeedsOk": "Needs your OK",
+  "statInChair": "In the chair",
+  "statCompleted": "Completed",
+  "needsOkTitle": "Needs your OK",
+  "needsOkCaption": "Accept or decline new requests",
+  "needsOkEmpty": "Nothing needs your OK",
+  "needsActionTitle": "Needs your action",
+  "tabBookingRequests": "Booking requests",
+  "tabReschedule": "Reschedule",
+  "tabStaffLeave": "Staff leave",
+  "accept": "Accept",
+  "decline": "Decline",
+  "confirmDecline": "Confirm decline",
+  "back": "Back",
+  "declineReasonLabel": "Reason for declining",
+  "reasonFullyBooked": "Fully booked",
+  "reasonSpecialistUnavailable": "Specialist unavailable",
+  "reasonServiceNotOffered": "Service not offered",
+  "reasonOther": "Other",
+  "reasonOtherHint": "Tell the client why (max 200 characters)",
+  "tagReturning": "Returning",
+  "tagNewClient": "New client",
+  "tagReschedule": "Reschedule",
+  "homeVisit": "Home visit",
+  "expired": "Expired",
+  "inChairTitle": "In the chair now",
+  "start": "Start",
+  "complete": "Complete",
+  "checkIn": "Check in",
+  "upNextTitle": "Up next",
+  "calendarLink": "Calendar",
+  "emptyToday": "No bookings today",
+  "newBooking": "New booking",
+  "actionConflict": "This booking was already updated",
+  "actionNotAvailable": "Not available",
+  "earningsToday": "Earnings today",
+  "semAvatar": "Account",
+  "semNavToday": "Today",
+  "semScopeSwitch": "Show bookings for",
+  "navCalendar": "Calendar",
+  "navStaff": "Staff",
+  "navGallery": "Gallery",
+  "navMore": "More",
+  "comingSoon": "Coming soon",
+  "myBookingsUnavailable": "My bookings is not available yet",
+  "myBookingsUnavailableHint": "Your account is not linked to a staff profile yet.",
+  "tapToOpenBooking": "Open booking",
+  "bookedFor": "Booked for {name}",
+  "@bookedFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "minutesAgo": "{n} min ago",
+  "@minutesAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "expiresIn": "Expires in {time}",
+  "@expiresIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "untilTime": "until {time}",
+  "@untilTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineLastUpdated": "Offline, last updated {time}",
+  "@offlineLastUpdated": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceLine": "{service} · {staff} · {duration} min",
+  "@serviceLine": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      },
+      "staff": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceStaffLine": "{service} · {staff}",
+  "@serviceStaffLine": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      },
+      "staff": {
+        "type": "String"
+      }
+    }
+  },
+  "dayAndTime": "{day} {time}",
+  "@dayAndTime": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "todayAt": "Today {time}",
+  "@todayAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "timeLeft": "{time} left",
+  "@timeLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }

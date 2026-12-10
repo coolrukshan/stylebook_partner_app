@@ -372,11 +372,15 @@ class SbPrimaryButton extends StatelessWidget {
     this.onDark = false,
     this.expand = true,
     this.loading = false,
+    this.compact = false,
   });
   final String label;
   final VoidCallback? onPressed;
   final bool onDark;
   final bool expand;
+
+  /// Smaller pill (44 px target) for in-row actions such as Start / Complete.
+  final bool compact;
 
   /// Shows a progress indicator instead of the label and disables the button.
   final bool loading;
@@ -403,19 +407,22 @@ class SbPrimaryButton extends StatelessWidget {
             customBorder: const StadiumBorder(),
             child: Container(
               width: expand ? double.infinity : null,
-              constraints: const BoxConstraints(minHeight: SbTokens.buttonHeight),
-              padding: const EdgeInsets.symmetric(horizontal: SbTokens.gap24),
+              constraints: BoxConstraints(minHeight: compact ? SbTokens.minTouch : SbTokens.buttonHeight),
+              padding: EdgeInsets.symmetric(horizontal: compact ? SbTokens.gap16 : SbTokens.gap24),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(SbTokens.rButton),
                 boxShadow: enabled && !onDark ? SbTokens.shadowPrimary : null,
               ),
-              alignment: Alignment.center,
-              child: loading
-                  ? SizedBox.square(
-                      dimension: SbTokens.iconSmall,
-                      child: CircularProgressIndicator(strokeWidth: SbTokens.strokeThin, color: fg),
-                    )
-                  : Text(label, textAlign: TextAlign.center, style: context.text.labelLarge!.copyWith(color: fg)),
+              child: Center(
+                widthFactor: expand ? null : 1,
+                heightFactor: 1,
+                child: loading
+                    ? SizedBox.square(
+                        dimension: SbTokens.iconSmall,
+                        child: CircularProgressIndicator(strokeWidth: SbTokens.strokeThin, color: fg),
+                      )
+                    : Text(label, textAlign: TextAlign.center, style: context.text.labelLarge!.copyWith(color: fg)),
+              ),
             ),
           ),
         ),
@@ -426,11 +433,21 @@ class SbPrimaryButton extends StatelessWidget {
 
 /// Selectable chip. Off: white outlined. On: ink. Set [onHeader] for glass chips on the orange header.
 class SbChoiceChip extends StatelessWidget {
-  const SbChoiceChip({super.key, required this.label, required this.selected, required this.onTap, this.onHeader = false});
+  const SbChoiceChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.onHeader = false,
+    this.amber = false,
+  });
   final String label;
   final bool selected;
   final VoidCallback onTap;
   final bool onHeader;
+
+  /// Amber-tint variant used inside amber cards (e.g. decline reasons).
+  final bool amber;
 
   @override
   Widget build(BuildContext context) {
@@ -441,6 +458,10 @@ class SbChoiceChip extends StatelessWidget {
       bg = SbColors.ink;
       fg = Colors.white;
       line = Colors.transparent;
+    } else if (amber) {
+      bg = SbColors.amberTint;
+      fg = SbColors.amberDark;
+      line = SbColors.amberBorder;
     } else if (onHeader) {
       bg = Colors.white.withValues(alpha: 0.22);
       fg = Colors.white;

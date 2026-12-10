@@ -8,6 +8,7 @@ import 'package:stylebook_partner/features/auth/application/providers.dart';
 import 'package:stylebook_partner/features/auth/application/session_controller.dart';
 
 import 'support/fakes.dart';
+import 'support/today_fakes.dart';
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -19,7 +20,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sessionControllerProvider.overrideWith(() => _FakeSessionController(initial))],
+        overrides: [
+          sessionControllerProvider.overrideWith(() => _FakeSessionController(initial)),
+          ...todayTestOverrides(),
+        ],
         child: const PartnerApp(),
       ),
     );
@@ -38,8 +42,9 @@ void main() {
 
   testWidgets('a full user sees Today', (tester) async {
     await pumpApp(tester, const Full(partnerUser: kOwnerUser, mustChangePassword: false));
-    expect(find.text('Today'), findsOneWidget);
-    expect(find.text('Partner app scaffold ready.'), findsOneWidget);
+    expect(find.text('Thu 29 Oct'), findsOneWidget);
+    expect(find.text('Elegance Salon'), findsOneWidget);
+    expect(find.text('Sarah Connor'), findsOneWidget);
   });
 
   testWidgets('a full user who must change the password sees Set a new password', (tester) async {

@@ -14,6 +14,7 @@ import 'package:stylebook_partner/l10n/app_localizations.dart';
 import 'package:stylebook_partner/router.dart';
 
 import 'support/fakes.dart';
+import 'support/today_fakes.dart';
 
 void main() {
   late InMemoryTokenStorage tokens;
@@ -35,7 +36,11 @@ void main() {
 
   Future<ProviderContainer> launch(WidgetTester tester, {String? at}) async {
     final container = ProviderContainer(
-      overrides: [tokenStorageProvider.overrideWithValue(tokens), authRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        tokenStorageProvider.overrideWithValue(tokens),
+        authRepositoryProvider.overrideWithValue(repo),
+        ...todayTestOverrides(),
+      ],
     );
     addTearDown(container.dispose);
     await container.read(sessionControllerProvider.future);
@@ -90,7 +95,11 @@ void main() {
       final gate = Completer<void>();
       repo.refreshGate = gate.future;
       final container = ProviderContainer(
-        overrides: [tokenStorageProvider.overrideWithValue(tokens), authRepositoryProvider.overrideWithValue(repo)],
+        overrides: [
+          tokenStorageProvider.overrideWithValue(tokens),
+          authRepositoryProvider.overrideWithValue(repo),
+          ...todayTestOverrides(),
+        ],
       );
       addTearDown(container.dispose);
 
