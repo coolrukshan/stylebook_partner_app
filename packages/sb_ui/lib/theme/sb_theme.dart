@@ -170,6 +170,13 @@ class SbTokens extends ThemeExtension<SbTokens> {
     colors: [SbColors.glowAmberSoft, SbColors.canvas],
   );
 
+  /// Partner / admin page: warm background with a soft glow top-right.
+  static const partnerGlow = RadialGradient(
+    center: Alignment(0.9, -1),
+    radius: 0.9,
+    colors: [SbColors.glowAmberSoft, SbColors.background],
+  );
+
   static const _cat = {
     SbCategory.haircut: (Color(0xFFFBE6D6), Color(0xFFF6CDAE), Color(0xFF9A4413)),
     SbCategory.beard: (Color(0xFFFFEBD2), Color(0xFFFFD3A1), Color(0xFFB45309)),

@@ -169,7 +169,6 @@ class _Loaded extends ConsumerWidget {
           nextId: nextId,
           highlightToday: !ownList,
           actionsEnabled: actionsEnabled,
-          title: l10n.needsActionTitle,
           showCaption: false,
         ),
         InChairSection(items: inChair, timeZone: tz, nextId: nextId, actionsEnabled: actionsEnabled),

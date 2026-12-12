@@ -407,7 +407,7 @@ void main() {
       expect(find.byType(SbStatCard), findsNWidgets(6)); // five stats + earnings
       expect(find.byType(SbTabs), findsOneWidget);
       expect(find.text('Booking requests'), findsOneWidget);
-      expect(find.text('Needs your action'), findsOneWidget);
+      expect(find.text('Needs your OK'), findsNWidgets(2)); // stat label + section title, as on phone
       expect(find.text('New booking'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await pump(

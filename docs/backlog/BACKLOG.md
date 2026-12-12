@@ -8,10 +8,10 @@
 | P-01b | Step-up OTP, role table, Email tab removal, token/ARB fixes | M | 1 | done (folded into P-01d, fdf406f) | feature/p01-sign-in | None | dev |
 | P-01d | Username + password sign-in, backend-enforced OTP step-up, forced password change (plan Rev 3) | M | 1 | done (merged to dev bbdf050) | feature/p01-sign-in | Follow-ups: Retry on offline verify re-sends SMS; multi-salon picker; older `sb_theme.dart` literals | pm |
 | P-01c | Hand-off: update P-02/P-03/P-04 specs for worker-first landing, inline Accept/Decline, Day-view default (step 9b) | M | 1 | done (specs updated; plans P-02/03/04 still contradict, see Decisions 6) | docs only | None | pm |
-| P-02a | Today: adaptive shell (sidebar/floating nav) + `sb_ui` components (SbStatCard, SbSecondaryButton, SbDangerButton, SbCountPill, SbSectionHeader, SbSkeleton, SbEmptyState, SbAvatar) | M | 1 | in-review | feature/p02-today | None | pm |
-| P-02b | Today: data layer (`/v1/partner/today`, booking actions repo, idempotency key per attempt), controller, polling | M | 1 | in-review | feature/p02-today | Gap 1 (action wire values are assumed) | pm |
-| P-02c | Today: phone UI to PNG, request card, accept/decline panel, states | M | 1 | in-review | feature/p02-today | Decline disabled (`kDeclineReasonSupported = false`) until Gap 1 | pm |
-| P-02d | Today: tablet layout, offline cache banner, goldens 390/1280, ARB | M | 1 | in-review | feature/p02-today | None | pm |
+| P-02a | Today: adaptive shell (sidebar/floating nav) + `sb_ui` components (SbStatCard, SbSecondaryButton, SbDangerButton, SbCountPill, SbSectionHeader, SbSkeleton, SbEmptyState, SbAvatar) | M | 1 | done (merged to dev) | feature/p02-today | None | pm |
+| P-02b | Today: data layer (`/v1/partner/today`, booking actions repo, idempotency key per attempt), controller, polling | M | 1 | done (merged to dev) | feature/p02-today | Gap 1 (action wire values are assumed) | pm |
+| P-02c | Today: phone UI to PNG, request card, accept/decline panel, states | M | 1 | done (merged to dev) | feature/p02-today | Decline disabled (`kDeclineReasonSupported = false`) until Gap 1 | pm |
+| P-02d | Today: tablet layout, offline cache banner, goldens 390/1280, ARB | M | 1 | done (merged to dev) | feature/p02-today | None | pm |
 | P-02e | Today: specialist "My bookings" + All staff / Me switch (behind `staffId != null`) | M | 1 | blocked | feature/p02-today | Partly built; Backend Gap A (`staff_id`, `member_type` in `PartnerUserOut`) | dev |
 | P-03 | Calendar (Day/week/list, staff columns) | M | 1 | todo | feature/p03-calendar | P-01, P-02 | dev |
 | P-04 | Booking detail (Side panel / bottom sheet) | M | 1 | todo | feature/p04-booking-detail | P-02 | dev |
@@ -59,3 +59,4 @@
 16. **P-02 review fixes (2026-12-12):** B1, M1-M6, decline form wipe and offline Confirm are fixed in the working tree (uncommitted). `flutter analyze` clean, 343 tests pass. Awaiting re-review. Minor findings and the Check in question remain open.
 17. **P-02 re-review (2026-12-12): rejected.** B1, M1, M2, M4-M6 and the decline fixes pass. To fix: superseded load overwrites newer data (M3); offline fallback restores a removed card; no gap under stat cards on wide screens; skeleton flash when polling in error state; weak large-text test; untested cache guard; highlight corners in the Up next card (unverified).
 18. **P-02 re-review fixes (2026-12-12):** all seven fixed; analyze clean, 361 tests pass. Before merge: check Today with real fonts against the `mobile/` PNGs.
+19. **P-02a-d merged to `dev` (2026-12-12):** analyze clean, 365 tests pass, checked with sample data in Chrome (not against a live backend). Owner decision: web/tablet section title is "Needs your OK", as on phone. Follow-ups: minor findings from the first review (incl. expiry shown on every request, polling while hidden, untranslated errors); Check in button (P-04?); payment method, reschedule and salon area await the API; P-02e awaits Gap A.

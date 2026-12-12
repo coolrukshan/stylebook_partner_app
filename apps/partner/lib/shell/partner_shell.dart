@@ -18,32 +18,53 @@ class PartnerShell extends ConsumerWidget {
     final role = ref.watch(currentRoleProvider);
     final branches = visibleBranches(role);
     final items = [
-      for (final b in branches) SbNavItem(icon: kNavDestinations[b].icon, label: kNavDestinations[b].label(l10n)),
+      for (final b in branches)
+        SbNavItem(
+          icon: kNavDestinations[b].icon,
+          label: kNavDestinations[b].label(l10n),
+        ),
     ];
-    final selected = branches.indexOf(navigationShell.currentIndex).clamp(0, items.length - 1);
+    final selected = branches
+        .indexOf(navigationShell.currentIndex)
+        .clamp(0, items.length - 1);
     void onTap(int i) {
       final branch = branches[i];
-      navigationShell.goBranch(branch, initialLocation: branch == navigationShell.currentIndex);
+      navigationShell.goBranch(
+        branch,
+        initialLocation: branch == navigationShell.currentIndex,
+      );
     }
 
-    return LayoutBuilder(
-      builder: (context, c) {
-        final wide = c.maxWidth >= SbTokens.wideBreakpoint;
-        if (wide) {
+    return SbPageBackground(
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final wide = c.maxWidth >= SbTokens.wideBreakpoint;
+          if (wide) {
+            return Scaffold(
+              body: Row(
+                children: [
+                  SbSidebar(
+                    items: items,
+                    index: selected,
+                    onTap: onTap,
+                    title: l10n.appTitle,
+                  ),
+                  Expanded(child: navigationShell),
+                ],
+              ),
+            );
+          }
           return Scaffold(
-            body: Row(
-              children: [
-                SbSidebar(items: items, index: selected, onTap: onTap, title: l10n.appTitle),
-                Expanded(child: navigationShell),
-              ],
+            body: navigationShell,
+            bottomNavigationBar: SbFloatingNav(
+              items: items,
+              index: selected,
+              onTap: onTap,
+              showLabels: true,
             ),
           );
-        }
-        return Scaffold(
-          body: navigationShell,
-          bottomNavigationBar: SbFloatingNav(items: items, index: selected, onTap: onTap, showLabels: true),
-        );
-      },
+        },
+      ),
     );
   }
 }
@@ -57,7 +78,10 @@ class PlaceholderPage extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     child: Padding(
       padding: const EdgeInsets.all(SbTokens.screenPadding),
-      child: Text(text ?? AppLocalizations.of(context).comingSoon, style: context.text.headlineMedium),
+      child: Text(
+        text ?? AppLocalizations.of(context).comingSoon,
+        style: context.text.headlineMedium,
+      ),
     ),
   );
 }

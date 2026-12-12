@@ -15,7 +15,6 @@ class NeedsOkSection extends StatelessWidget {
     required this.nextId,
     required this.actionsEnabled,
     required this.highlightToday,
-    this.title,
     this.showCaption = true,
   });
 
@@ -27,7 +26,6 @@ class NeedsOkSection extends StatelessWidget {
 
   /// Salon view tints today's requests; own-bookings views tint only the next one.
   final bool highlightToday;
-  final String? title;
   final bool showCaption;
 
   @override
@@ -37,7 +35,7 @@ class NeedsOkSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SbSectionHeader(
-          title: title ?? l10n.needsOkTitle,
+          title: l10n.needsOkTitle,
           count: items.isEmpty ? null : items.length,
           caption: showCaption ? l10n.needsOkCaption : null,
         ),

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/sb_theme.dart';
 
-/// Stat tile: big value over a small label. [highlight] switches to the amber tint (needs attention).
+/// Stat tile: big value over a small label. [highlight] adds the amber outline (needs attention).
 class SbStatCard extends StatelessWidget {
   const SbStatCard({super.key, required this.label, required this.value, this.highlight = false});
   final String label;
@@ -17,9 +17,9 @@ class SbStatCard extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.all(SbTokens.gap12),
       decoration: BoxDecoration(
-        color: highlight ? SbColors.amberTint : SbColors.surface,
+        color: highlight ? SbColors.amberSurface : SbColors.surface,
         borderRadius: BorderRadius.circular(SbTokens.rCard),
-        border: Border.all(color: highlight ? SbColors.amberBorder : SbColors.border),
+        border: Border.all(color: highlight ? SbColors.amber : SbColors.border),
         boxShadow: highlight ? null : SbTokens.shadowCard,
       ),
       child: Column(
@@ -28,10 +28,7 @@ class SbStatCard extends StatelessWidget {
         children: [
           Text(label, style: context.text.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
           const SizedBox(height: SbTokens.gap4),
-          Text(
-            value,
-            style: context.text.headlineSmall!.copyWith(color: highlight ? SbColors.amberDark : SbColors.text),
-          ),
+          Text(value, style: context.text.headlineSmall!.copyWith(color: SbColors.text)),
         ],
       ),
     ),

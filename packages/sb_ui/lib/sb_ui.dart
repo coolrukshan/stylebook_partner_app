@@ -4,6 +4,7 @@ export 'widgets/sb_buttons.dart';
 export 'widgets/sb_display.dart';
 export 'widgets/sb_error_banner.dart';
 export 'widgets/sb_otp_input.dart';
+export 'widgets/sb_page_background.dart';
 export 'widgets/sb_password_field.dart';
 export 'widgets/sb_selectors.dart';
 export 'widgets/sb_sheet.dart';

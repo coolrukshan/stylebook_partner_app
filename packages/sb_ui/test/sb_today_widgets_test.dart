@@ -26,6 +26,24 @@ void main() {
     expect(find.bySemanticsLabel('Bookings: 12'), findsOneWidget);
   });
 
+  testWidgets('SbStatCard highlight is an amber outline with a dark number, as designed', (t) async {
+    await pump(t, const SbStatCard(label: 'Needs your OK', value: '5', highlight: true));
+    final box = t.widget<Container>(find.descendant(of: find.byType(SbStatCard), matching: find.byType(Container)));
+    final decoration = box.decoration! as BoxDecoration;
+    expect((decoration.border! as Border).top.color, SbColors.amber);
+    expect(decoration.color, SbColors.amberSurface);
+    expect(t.widget<Text>(find.text('5')).style!.color, SbColors.text);
+  });
+
+  testWidgets('SbPageBackground paints the partner glow behind transparent scaffolds', (t) async {
+    await pump(t, const SbPageBackground(child: Scaffold(body: Text('x'))));
+    final paint = t.widget<DecoratedBox>(
+      find.descendant(of: find.byType(SbPageBackground), matching: find.byType(DecoratedBox)).first,
+    );
+    expect((paint.decoration as BoxDecoration).gradient, SbTokens.partnerGlow);
+    expect(Theme.of(t.element(find.text('x'))).scaffoldBackgroundColor, Colors.transparent);
+  });
+
   testWidgets('SbSecondaryButton taps and disables', (t) async {
     var n = 0;
     await pump(t, SbSecondaryButton(label: 'Decline', onPressed: () => n++));

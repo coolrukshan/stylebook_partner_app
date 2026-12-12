@@ -105,4 +105,11 @@ void main() {
     expect(location(c), '/verify');
     expect(find.byType(SbFloatingNav), findsNothing);
   });
+
+  for (final size in const [Size(390, 844), Size(1280, 900)]) {
+    testWidgets('pages sit on the partner background at ${size.width.toInt()} px', (tester) async {
+      await launch(tester, size: size);
+      expect(find.byType(SbPageBackground), findsOneWidget);
+    });
+  }
 }
