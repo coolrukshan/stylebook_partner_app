@@ -15,7 +15,10 @@ class SbSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: width,
-    decoration: const BoxDecoration(gradient: SbTokens.partnerSidebar),
+    decoration: const BoxDecoration(
+      gradient: SbTokens.partnerSidebar,
+      border: Border(right: BorderSide(color: SbColors.border)),
+    ),
     child: SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(SbTokens.gap16),
@@ -25,7 +28,7 @@ class SbSidebar extends StatelessWidget {
             if (title != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: SbTokens.gap24, top: SbTokens.gap8),
-                child: Text(title!, style: context.text.titleLarge!.copyWith(color: Colors.white)),
+                child: Text(title!, style: context.text.titleLarge),
               ),
             for (var i = 0; i < items.length; i++)
               Semantics(
@@ -40,18 +43,23 @@ class SbSidebar extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: SbTokens.minTouch),
                     padding: const EdgeInsets.symmetric(horizontal: SbTokens.gap12),
                     decoration: BoxDecoration(
-                      color: i == index ? Colors.white.withValues(alpha: 0.18) : Colors.transparent,
+                      color: i == index ? SbColors.surface : Colors.transparent,
                       borderRadius: BorderRadius.circular(SbTokens.rOption),
+                      boxShadow: i == index ? SbTokens.shadowSidebarItem : null,
                     ),
                     child: Row(
                       children: [
-                        Icon(items[i].icon, size: SbTokens.iconSmall, color: Colors.white),
+                        Icon(
+                          items[i].icon,
+                          size: SbTokens.iconSmall,
+                          color: i == index ? SbColors.amberDark : SbColors.muted,
+                        ),
                         const SizedBox(width: SbTokens.gap12),
                         Expanded(
                           child: Text(
                             items[i].label,
                             style: context.text.labelLarge!.copyWith(
-                              color: Colors.white,
+                              color: i == index ? SbColors.amberDark : SbColors.text,
                               fontWeight: i == index ? SbTokens.weightBold : SbTokens.weightMedium,
                             ),
                           ),

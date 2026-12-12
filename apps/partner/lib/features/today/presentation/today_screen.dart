@@ -12,6 +12,7 @@ import '../application/realtime_provider.dart';
 import '../application/request_card_controller.dart';
 import '../application/today_controller.dart';
 import '../application/today_scope_provider.dart';
+import '../data/models/today_models.dart';
 import 'today_labels.dart';
 import 'widgets/in_chair_section.dart';
 import 'widgets/needs_ok_section.dart';
@@ -62,22 +63,46 @@ class TodayScreen extends ConsumerWidget {
         bottom: false,
         child: switch (async) {
           AsyncData(:final value) => _Loaded(state: value, user: user, wide: wide),
-          AsyncError(:final error) when async.value == null => ListView(
-            padding: const EdgeInsets.all(SbTokens.screenPadding),
-            children: [
-              SbErrorBanner(
-                message: errorText(l10n, error),
-                retryLabel: l10n.retry,
-                onRetry: () => ref.read(todayControllerProvider.notifier).refresh(),
-              ),
-            ],
-          ),
+          // Even when Riverpod still holds an older value: it may be the other scope's data.
+          AsyncError(:final error) => _Failed(error: error, user: user),
           _ => const SingleChildScrollView(child: TodaySkeleton()),
         },
       ),
     );
   }
 }
+
+bool _hasScopeSwitch(SessionUser user) => user.role != Role.specialist && user.staffId != null;
+
+/// Load failure: nothing to show, so Retry plus the scope switch to get back to a working view.
+class _Failed extends ConsumerWidget {
+  const _Failed({required this.error, required this.user});
+  final Object error;
+  final SessionUser user;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(SbTokens.screenPadding),
+      children: [
+        if (_hasScopeSwitch(user)) ...[
+          const Align(alignment: Alignment.centerLeft, child: ScopeSwitch()),
+          const SizedBox(height: SbTokens.gap12),
+        ],
+        SbErrorBanner(
+          message: errorText(l10n, error),
+          retryLabel: l10n.retry,
+          onRetry: () => ref.read(todayControllerProvider.notifier).refresh(),
+        ),
+      ],
+    );
+  }
+}
+
+/// Own-bookings views list by start time (AC 7a).
+List<T> _byStart<T extends TodayBooking>(List<T> items) =>
+    [...items]..sort((a, b) => a.startTimeUtc.compareTo(b.startTimeUtc));
 
 /// Content width (window minus sidebar) from which the earnings column is shown.
 const _rightColumnMinContent = 800.0;
@@ -98,9 +123,12 @@ class _Loaded extends ConsumerWidget {
     final tz = todayTimeZone(data, user);
     final isSpecialist = user.role == Role.specialist;
     final canManage = !isSpecialist; // owner / manager
-    final hasScopeSwitch = canManage && user.staffId != null;
+    final hasScopeSwitch = _hasScopeSwitch(user);
     final ownList = isSpecialist || scope == TodayScope.me;
-    final nextId = ownList ? nextBookingId([...needs, ...data.inChair, ...data.upNext], now) : null;
+    final requests = ownList ? _byStart(needs) : needs;
+    final inChair = ownList ? _byStart(data.inChair) : data.inChair;
+    final upNext = ownList ? _byStart(data.upNext) : data.upNext;
+    final nextId = ownList ? nextBookingId([...requests, ...inChair, ...upNext], now) : null;
     final actionsEnabled = !state.isStale;
     final title = isSpecialist ? l10n.myBookingsTitle : todayDateTitle(data.date);
 
@@ -135,16 +163,17 @@ class _Loaded extends ConsumerWidget {
       final left = <Widget>[
         SbTabs(labels: [l10n.tabBookingRequests], index: 0, onChanged: (_) {}),
         NeedsOkSection(
-          items: needs,
+          items: requests,
           timeZone: tz,
           now: now,
           nextId: nextId,
+          highlightToday: !ownList,
           actionsEnabled: actionsEnabled,
           title: l10n.needsActionTitle,
           showCaption: false,
         ),
-        InChairSection(items: data.inChair, timeZone: tz, actionsEnabled: actionsEnabled),
-        UpNextSection(items: data.upNext, timeZone: tz, onCalendar: () => context.go(kCalendarPath)),
+        InChairSection(items: inChair, timeZone: tz, nextId: nextId, actionsEnabled: actionsEnabled),
+        UpNextSection(items: upNext, timeZone: tz, nextId: nextId, onCalendar: () => context.go(kCalendarPath)),
       ];
       body = Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,9 +188,16 @@ class _Loaded extends ConsumerWidget {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          NeedsOkSection(items: needs, timeZone: tz, now: now, nextId: nextId, actionsEnabled: actionsEnabled),
-          InChairSection(items: data.inChair, timeZone: tz, actionsEnabled: actionsEnabled),
-          UpNextSection(items: data.upNext, timeZone: tz, onCalendar: () => context.go(kCalendarPath)),
+          NeedsOkSection(
+            items: requests,
+            timeZone: tz,
+            now: now,
+            nextId: nextId,
+            highlightToday: !ownList,
+            actionsEnabled: actionsEnabled,
+          ),
+          InChairSection(items: inChair, timeZone: tz, nextId: nextId, actionsEnabled: actionsEnabled),
+          UpNextSection(items: upNext, timeZone: tz, nextId: nextId, onCalendar: () => context.go(kCalendarPath)),
         ],
       );
     }
@@ -182,7 +218,12 @@ class _Loaded extends ConsumerWidget {
             const SizedBox(height: SbTokens.gap12),
             const Align(alignment: Alignment.centerLeft, child: ScopeSwitch()),
           ],
-          for (final b in banners) ...[const SizedBox(height: SbTokens.gap12), b],
+          // Always one child: adding a banner must not shift the list and reset an open form.
+          Column(
+            children: [
+              for (final b in banners) ...[const SizedBox(height: SbTokens.gap12), b],
+            ],
+          ),
           const SizedBox(height: SbTokens.gap16),
           StatRow(data: data, needsCount: needs.length, wide: wide),
           if (isEmpty) ...[const SizedBox(height: SbTokens.gap16), emptyState] else body,

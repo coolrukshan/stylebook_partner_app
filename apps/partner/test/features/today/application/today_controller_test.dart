@@ -9,6 +9,7 @@ import 'package:stylebook_partner/features/today/application/request_card_contro
 import 'package:stylebook_partner/features/today/application/today_controller.dart';
 import 'package:stylebook_partner/features/today/application/today_scope_provider.dart';
 import 'package:stylebook_partner/features/today/data/models/today_models.dart';
+import 'package:stylebook_partner/features/today/data/today_repository.dart';
 
 import '../../../support/today_fakes.dart';
 
@@ -246,4 +247,139 @@ void main() {
       expect(today.calls, 2);
     });
   });
+
+  group('idempotency key belongs to one action', () {
+    const timeout = ApiError(message: 'timeout', isOffline: true);
+
+    Future<(RequestCardController, FakeBookingActionsRepository)> setup(String id) async {
+      final actions = FakeBookingActionsRepository()..error = timeout;
+      final c = make(user(Role.owner), actions: actions);
+      await load(c);
+      return (c.read(requestCardControllerProvider(id).notifier), actions);
+    }
+
+    test('Start times out, then Complete sends a new key', () async {
+      final (n, actions) = await setup('c-1');
+      await n.advance(BookingAction.start);
+      await n.advance(BookingAction.complete);
+      expect(actions.calls[1].key, isNot(actions.calls[0].key));
+    });
+
+    test('Accept times out, then Decline sends a new key', () async {
+      final (n, actions) = await setup('b-1');
+      await n.accept();
+      await n.decline('Fully booked');
+      expect(actions.calls[1].key, isNot(actions.calls[0].key));
+    });
+
+    test('Decline retried with another reason sends a new key; the same reason reuses it', () async {
+      final (n, actions) = await setup('b-1');
+      await n.decline('Fully booked');
+      await n.decline('Fully booked');
+      await n.decline('Other reason');
+      expect(actions.calls[1].key, actions.calls[0].key);
+      expect(actions.calls[2].key, isNot(actions.calls[1].key));
+    });
+  });
+
+  group('late responses are dropped', () {
+    PartnerToday data({List<Map<String, dynamic>>? needs, List<Map<String, dynamic>>? chair}) =>
+        PartnerToday.fromJson(todayJson(needs: needs, chair: chair));
+
+    Future<(ProviderContainer, _ManualTodayRepository)> setup({List<Map<String, dynamic>>? chair}) async {
+      final repo = _ManualTodayRepository();
+      final c = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWithValue(user(Role.owner, staffId: 'st-me')),
+          ...todayTestOverrides(today: repo, actions: FakeBookingActionsRepository()..status = 'in_service'),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(todayControllerProvider, (_, _) {});
+      final first = load(c);
+      repo.pending[0].complete(data(chair: chair));
+      await first;
+      return (c, repo);
+    }
+
+    TodayState current(ProviderContainer c) => c.read(todayControllerProvider).requireValue;
+
+    test('a refresh from the previous scope never overwrites the new scope', () async {
+      final (c, repo) = await setup();
+      final old = c.read(todayControllerProvider.notifier).refresh();
+      c.read(todayScopeProvider.notifier).select(TodayScope.me);
+      final mine = load(c);
+      repo.pending[2].complete(data(needs: [needsJson(client: 'Mine')]));
+      await mine;
+      repo.pending[1].complete(data(needs: [needsJson(client: 'Everyone')]));
+      await old;
+      expect(current(c).data.needsAction.single.clientName, 'Mine');
+    });
+
+    test('a refresh in flight during Accept cannot bring the card back', () async {
+      final (c, repo) = await setup();
+      final old = c.read(todayControllerProvider.notifier).refresh();
+      final accept = c.read(requestCardControllerProvider('b-1').notifier).accept();
+      await pumpEventQueue();
+      repo.pending[1].complete(data());
+      await old;
+      expect(current(c).data.needsAction, isEmpty);
+      repo.pending[2].complete(data(needs: []));
+      await accept;
+      expect(current(c).data.needsAction, isEmpty);
+    });
+
+    test('a failed refresh in flight during Accept cannot bring the card back', () async {
+      final (c, repo) = await setup();
+      final old = c.read(todayControllerProvider.notifier).refresh();
+      c.read(todayControllerProvider.notifier).removeNeedsAction('b-1');
+      repo.pending[1].completeError(const ApiError(message: 'boom', status: 500, isServer: true));
+      await old;
+      expect(current(c).data.needsAction, isEmpty);
+    });
+
+    test('a refresh in flight during Start cannot undo the new status', () async {
+      final (c, repo) = await setup(chair: [chairJson(status: 'checked_in')]);
+      final old = c.read(todayControllerProvider.notifier).refresh();
+      c.read(todayControllerProvider.notifier).applyStatus('c-1', 'in_service');
+      repo.pending[1].complete(data(chair: [chairJson(status: 'checked_in')]));
+      await old;
+      expect(current(c).data.inChair.single.status, 'in_service');
+    });
+
+    test('of two refreshes the older one cannot win by finishing last', () async {
+      final (c, repo) = await setup();
+      final older = c.read(todayControllerProvider.notifier).refresh();
+      final newer = c.read(todayControllerProvider.notifier).refresh();
+      repo.pending[2].complete(data(needs: [needsJson(client: 'Newer')]));
+      await newer;
+      repo.pending[1].complete(data(needs: [needsJson(client: 'Older')]));
+      await older;
+      expect(current(c).data.needsAction.single.clientName, 'Newer');
+    });
+
+    test('a local change after a failed scope switch does not restore the old scope', () async {
+      final (c, repo) = await setup();
+      c.read(todayScopeProvider.notifier).select(TodayScope.me);
+      final mine = load(c);
+      repo.pending[1].completeError(const ApiError(message: 'boom', status: 500, isServer: true));
+      await expectLater(mine, throwsA(isA<ApiError>()));
+      c.read(todayControllerProvider.notifier).removeNeedsAction('b-1');
+      c.read(todayControllerProvider.notifier).applyStatus('c-1', 'completed');
+      expect(c.read(todayControllerProvider).hasError, isTrue);
+    });
+  });
+}
+
+class _ManualTodayRepository implements TodayRepository {
+  final pending = <Completer<PartnerToday>>[];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  @override
+  Future<PartnerToday> fetch({DateTime? date, String? staffId}) {
+    pending.add(Completer<PartnerToday>());
+    return pending.last.future;
+  }
 }

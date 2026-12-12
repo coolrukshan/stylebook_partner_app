@@ -11,7 +11,14 @@ import '../today_labels.dart';
 
 /// "In the chair now": Start for a checked-in booking, Complete for one in service.
 class InChairSection extends StatelessWidget {
-  const InChairSection({super.key, required this.items, required this.timeZone, required this.actionsEnabled});
+  const InChairSection({
+    super.key,
+    required this.items,
+    required this.timeZone,
+    required this.actionsEnabled,
+    this.nextId,
+  });
+  final String? nextId;
   final List<InChairItem> items;
   final String timeZone;
   final bool actionsEnabled;
@@ -25,7 +32,12 @@ class InChairSection extends StatelessWidget {
       children: [
         SbSectionHeader(title: l10n.inChairTitle),
         for (final item in items) ...[
-          _InChairRow(item: item, timeZone: timeZone, actionsEnabled: actionsEnabled),
+          _InChairRow(
+            item: item,
+            timeZone: timeZone,
+            actionsEnabled: actionsEnabled,
+            isNext: item.bookingId == nextId,
+          ),
           const SizedBox(height: SbTokens.gap12),
         ],
       ],
@@ -34,7 +46,8 @@ class InChairSection extends StatelessWidget {
 }
 
 class _InChairRow extends ConsumerWidget {
-  const _InChairRow({required this.item, required this.timeZone, required this.actionsEnabled});
+  const _InChairRow({required this.item, required this.timeZone, required this.actionsEnabled, required this.isNext});
+  final bool isNext;
   final InChairItem item;
   final String timeZone;
   final bool actionsEnabled;
@@ -52,6 +65,7 @@ class _InChairRow extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(item.clientName, style: context.text.titleMedium),
+        if (isNext) Text(l10n.nextBookingLabel, style: context.text.labelSmall!.copyWith(color: SbColors.amberDark)),
         Text(
           '${serviceLine(l10n, item, withDuration: false)} · ${l10n.untilTime(SbFormat.time(item.endTimeUtc, timeZone: timeZone))}',
           style: context.text.bodySmall,
@@ -72,12 +86,13 @@ class _InChairRow extends ConsumerWidget {
     // Large text: the button drops under the details instead of squeezing them.
     if (isLargeText(context)) {
       return SbCard(
+        highlight: isNext,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                SbAvatar(name: item.clientName),
+                SbAvatar(name: item.staffName ?? item.clientName),
                 const SizedBox(width: SbTokens.gap12),
                 Expanded(child: info),
               ],
@@ -88,9 +103,10 @@ class _InChairRow extends ConsumerWidget {
       );
     }
     return SbCard(
+      highlight: isNext,
       child: Row(
         children: [
-          SbAvatar(name: item.clientName),
+          SbAvatar(name: item.staffName ?? item.clientName),
           const SizedBox(width: SbTokens.gap12),
           Expanded(child: info),
           if (button != null) ...[const SizedBox(width: SbTokens.gap8), button],

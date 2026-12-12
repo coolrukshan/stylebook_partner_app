@@ -60,7 +60,8 @@ class RequestCardController extends Notifier<CardState> {
   RequestCardController(this.bookingId);
   final String bookingId;
 
-  String? _attemptKey;
+  /// The last attempt whose outcome is unknown. Its key is only good for the same request.
+  ({BookingAction action, String? reason, String key})? _attempt;
 
   @override
   CardState build() => const CardState();
@@ -89,12 +90,16 @@ class RequestCardController extends Notifier<CardState> {
         : CardPhase.idle;
     state = CardState(phase: phase);
     final today = ref.read(todayControllerProvider.notifier);
-    final key = _attemptKey ??= ref.read(uuidProvider).v4();
+    final last = _attempt;
+    final key = last != null && last.action == action && last.reason == reason
+        ? last.key
+        : ref.read(uuidProvider).v4();
+    _attempt = (action: action, reason: reason, key: key);
     try {
       final result = await ref
           .read(bookingActionsRepositoryProvider)
           .perform(bookingId, action, reason: reason, idempotencyKey: key);
-      _attemptKey = null;
+      _attempt = null;
       if (action == BookingAction.accept || action == BookingAction.decline) {
         today.removeNeedsAction(bookingId);
       } else {
@@ -105,7 +110,7 @@ class RequestCardController extends Notifier<CardState> {
     } catch (e) {
       final failure = mapActionError(e);
       // Keep the key only when the outcome is unknown (network / 5xx): the retry is the same attempt.
-      if (!isTransportError(e)) _attemptKey = null;
+      if (!isTransportError(e)) _attempt = null;
       final notice = ref.read(todayNoticeProvider.notifier);
       switch (failure.kind) {
         case ActionFailureKind.conflict:

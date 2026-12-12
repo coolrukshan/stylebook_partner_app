@@ -178,4 +178,124 @@ void main() {
     await pump(t, const SbStatusPill(SbStatus.requested, label: 'Pending'));
     expect(find.text('Pending'), findsOneWidget);
   });
+
+  group('SbSidebar follows style guide 2.3 on the light gradient', () {
+    const items = [SbNavItem(icon: Icons.today, label: 'Today'), SbNavItem(icon: Icons.people, label: 'Staff')];
+
+    Future<void> pumpSidebar(WidgetTester t) => pump(
+      t,
+      SizedBox(
+        height: 600,
+        child: SbSidebar(items: items, index: 0, onTap: (_) {}, title: 'Partner'),
+      ),
+      width: 1280,
+    );
+
+    Color textColor(WidgetTester t, String s) => t.widget<Text>(find.text(s)).style!.color!;
+    Color iconColor(WidgetTester t, IconData i) => t.widget<Icon>(find.byIcon(i)).color!;
+    BoxDecoration itemBox(WidgetTester t, String label) =>
+        t.widget<Container>(find.ancestor(of: find.text(label), matching: find.byType(Container)).first).decoration!
+            as BoxDecoration;
+
+    testWidgets('title and inactive items are dark on the cream', (t) async {
+      await pumpSidebar(t);
+      expect(textColor(t, 'Partner'), SbColors.text);
+      expect(textColor(t, 'Staff'), SbColors.text);
+      expect(iconColor(t, Icons.people), SbColors.muted);
+      expect(itemBox(t, 'Staff').color, Colors.transparent);
+    });
+
+    testWidgets('active item is a white card with amberDark 700 text and a shadow', (t) async {
+      await pumpSidebar(t);
+      final style = t.widget<Text>(find.text('Today')).style!;
+      expect(style.color, SbColors.amberDark);
+      expect(style.fontWeight, FontWeight.w700);
+      expect(iconColor(t, Icons.today), SbColors.amberDark);
+      final box = itemBox(t, 'Today');
+      expect(box.color, SbColors.surface);
+      expect(box.boxShadow!.single.offset, const Offset(0, 4));
+      expect(box.boxShadow!.single.blurRadius, 14);
+      expect(box.boxShadow!.single.color, const Color(0x2614100C));
+    });
+
+    testWidgets('has a right border', (t) async {
+      await pumpSidebar(t);
+      final outer = t.widget<Container>(
+        find.descendant(of: find.byType(SbSidebar), matching: find.byType(Container)).first,
+      );
+      final border = (outer.decoration! as BoxDecoration).border! as Border;
+      expect(border.right.color, SbColors.border);
+    });
+  });
+
+  testWidgets('SbCountPill is black', (t) async {
+    await pump(t, const SbCountPill(6));
+    final box = t.widget<Container>(find.descendant(of: find.byType(SbCountPill), matching: find.byType(Container)));
+    expect((box.decoration! as BoxDecoration).color, SbColors.ink);
+  });
+
+  testWidgets('SbSectionHeader puts the caption beside the title, at the right edge', (t) async {
+    await pump(t, const SbSectionHeader(title: 'Needs', count: 2, caption: 'Changes'));
+    expect(t.getTopLeft(find.text('Changes')).dy, lessThan(t.getBottomLeft(find.text('Needs')).dy));
+    expect(t.getTopRight(find.text('Changes')).dx, closeTo(390, 1));
+    expect(t.getTopLeft(find.text('Needs')).dx, 0);
+  });
+
+  testWidgets('SbStatCard puts the label above the value', (t) async {
+    await pump(t, const SbStatCard(label: 'Bookings', value: '17'));
+    expect(t.getTopLeft(find.text('Bookings')).dy, lessThan(t.getTopLeft(find.text('17')).dy));
+  });
+
+  group('SbReasonChips', () {
+    Future<void> pumpChips(WidgetTester t, {ValueChanged<int>? onSelected}) => pump(
+      t,
+      SbReasonChips(reasons: const ['Fully booked', 'Other'], selected: 0, onSelected: onSelected ?? (_) {}),
+    );
+
+    BoxDecoration chip(WidgetTester t, String label) =>
+        t
+                .widget<AnimatedContainer>(
+                  find.ancestor(of: find.text(label), matching: find.byType(AnimatedContainer)).first,
+                )
+                .decoration!
+            as BoxDecoration;
+
+    testWidgets('selected uses the amber tint, unselected does not', (t) async {
+      await pumpChips(t);
+      expect(chip(t, 'Fully booked').color, SbColors.amberTint);
+      expect((chip(t, 'Fully booked').border! as Border).top.color, SbColors.amber);
+      expect(t.widget<Text>(find.text('Fully booked')).style!.color, SbColors.amberDark);
+      expect(chip(t, 'Other').color, SbColors.surface);
+      expect((chip(t, 'Other').border! as Border).top.color, SbColors.borderStrong);
+      expect(t.widget<Text>(find.text('Other')).style!.color, SbColors.text);
+    });
+
+    testWidgets('the tap area is at least 44 px, also at its edge', (t) async {
+      final picked = <int>[];
+      await pumpChips(t, onSelected: picked.add);
+      final tap = find.ancestor(of: find.text('Other'), matching: find.byType(InkWell)).first;
+      expect(t.getSize(tap).height, greaterThanOrEqualTo(44));
+      await t.tapAt(t.getRect(tap).topCenter + const Offset(0, 1));
+      expect(picked, [1]);
+    });
+  });
+
+  testWidgets('SbCard highlight uses the amber surface and border', (t) async {
+    await pump(t, const SbCard(highlight: true, child: Text('x')));
+    final box = t.widget<DecoratedBox>(find.descendant(of: find.byType(SbCard), matching: find.byType(DecoratedBox)).first);
+    final d = box.decoration as BoxDecoration;
+    expect(d.color, SbColors.amberSurface);
+    expect((d.border! as Border).top.color, SbColors.amberBorder);
+  });
+
+  testWidgets('SbDividedCard is one card with dividers and an optional highlighted row', (t) async {
+    await pump(t, const SbDividedCard(highlightIndex: 1, children: [Text('a'), Text('b'), Text('c')]));
+    expect(find.byType(SbCard), findsOneWidget);
+    expect(find.byType(Divider), findsNWidgets(2));
+    Color? rowColor(String s) => t
+        .widget<ColoredBox>(find.ancestor(of: find.text(s), matching: find.byType(ColoredBox)).first)
+        .color;
+    expect(rowColor('b'), SbColors.amberSurface);
+    expect(rowColor('a'), Colors.transparent);
+  });
 }

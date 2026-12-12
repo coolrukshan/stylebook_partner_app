@@ -9,18 +9,20 @@ import '../../../support/today_fakes.dart';
 void main() {
   final l10n = AppLocalizationsEn();
 
-  group('bookingWhenLabel uses the salon day, never the device zone', () {
+  group('bookingDayLabel uses the salon day, never the device zone', () {
+    ({String label, bool isToday}) day(DateTime start) => bookingDayLabel(l10n, start, kNow, 'Asia/Colombo');
+
     // 2026-10-29 03:30 UTC = 9:00 AM Colombo (UTC+5:30).
-    test('same salon day -> "Today 4:00 PM"', () {
-      expect(bookingWhenLabel(l10n, DateTime.utc(2026, 10, 29, 10, 30), kNow, 'Asia/Colombo'), 'Today 4:00 PM');
+    test('same salon day -> "Today"', () {
+      expect(day(DateTime.utc(2026, 10, 29, 10, 30)), (label: 'Today', isToday: true));
     });
 
     test('18:30Z is already tomorrow in Colombo (00:00 on the 30th) though it is the 29th in UTC', () {
-      expect(bookingWhenLabel(l10n, DateTime.utc(2026, 10, 29, 18, 30), kNow, 'Asia/Colombo'), 'Fri 30 Oct, 12:00 AM');
+      expect(day(DateTime.utc(2026, 10, 29, 18, 30)), (label: 'Fri 30 Oct', isToday: false));
     });
 
-    test('a later day shows the full date', () {
-      expect(bookingWhenLabel(l10n, DateTime.utc(2026, 11, 3, 5, 0), kNow, 'Asia/Colombo'), 'Tue 3 Nov, 10:30 AM');
+    test('a later day shows the date', () {
+      expect(day(DateTime.utc(2026, 11, 3, 5, 0)), (label: 'Tue 3 Nov', isToday: false));
     });
   });
 

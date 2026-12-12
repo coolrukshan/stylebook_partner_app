@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/sb_theme.dart';
 
-/// Wrap of amber-tint chips for picking one reason. Selection is by label index.
+/// Wrap of chips for picking one reason; the chosen one is amber. Selection is by label index.
 class SbReasonChips extends StatelessWidget {
   const SbReasonChips({super.key, required this.reasons, required this.selected, required this.onSelected});
   final List<String> reasons;
@@ -12,16 +12,10 @@ class SbReasonChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: SbTokens.gap8,
-    runSpacing: SbTokens.gap8,
+    runSpacing: SbTokens.gap4,
     children: [
       for (var i = 0; i < reasons.length; i++)
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: SbTokens.minTouch),
-          child: Center(
-            widthFactor: 1,
-            child: SbChoiceChip(label: reasons[i], selected: selected == i, amber: true, onTap: () => onSelected(i)),
-          ),
-        ),
+        SbChoiceChip(label: reasons[i], selected: selected == i, amber: true, onTap: () => onSelected(i)),
     ],
   );
 }

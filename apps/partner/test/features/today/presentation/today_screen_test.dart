@@ -10,6 +10,7 @@ import 'package:sb_ui/sb_ui.dart';
 import 'package:stylebook_partner/features/auth/application/providers.dart';
 import 'package:stylebook_partner/features/booking_detail/data/models/booking_action.dart';
 import 'package:stylebook_partner/features/today/application/realtime_provider.dart';
+import 'package:stylebook_partner/features/today/application/today_controller.dart';
 import 'package:stylebook_partner/features/today/data/models/today_models.dart';
 import 'package:stylebook_partner/features/today/presentation/today_screen.dart';
 import 'package:stylebook_partner/l10n/app_localizations.dart';
@@ -166,11 +167,12 @@ void main() {
       expect(find.text('Sarah Connor'), findsOneWidget);
       expect(find.text('Returning'), findsOneWidget);
       expect(find.text('Haircut & Blowdry · Alice Stylist · 45 min'), findsOneWidget);
-      expect(find.text('Today 10:00 AM'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('10:00 AM'), findsOneWidget);
       expect(find.textContaining('Expires in 45:00'), findsOneWidget);
       expect(find.text('25 min ago'), findsOneWidget);
-      final stat = tester.widget<SbStatCard>(find.widgetWithText(SbStatCard, '1').first);
-      expect(stat.highlight || find.byType(SbStatCard).evaluate().isNotEmpty, isTrue);
+      final stat = tester.widget<SbStatCard>(find.widgetWithText(SbStatCard, 'Needs your OK'));
+      expect(stat.highlight, isTrue);
     });
 
     testWidgets('empty shows the copy and the amber stat is neutral', (tester) async {
@@ -254,7 +256,7 @@ void main() {
 
     testWidgets('panel opens in place; confirm is disabled until a reason is chosen', (tester) async {
       await open(tester);
-      expect(find.text('Reason for declining'), findsOneWidget);
+      expect(find.text('Reason (the client sees it)'), findsOneWidget);
       expect(find.text('Fully booked'), findsOneWidget);
       expect(find.text('Specialist unavailable'), findsOneWidget);
       expect(find.text('Service not offered'), findsOneWidget);
@@ -452,6 +454,221 @@ void main() {
     });
   });
 
+  Future<void> pullToRefresh(WidgetTester tester) async {
+    await ProviderScope.containerOf(
+      tester.element(find.byType(TodayScreen)),
+    ).read(todayControllerProvider.notifier).refresh();
+    await tester.pumpAndSettle();
+  }
+
+  group('a failed rebuild never leaves a skeleton', () {
+    const boom = ApiError(message: 'boom', status: 500, isServer: true);
+    const serverCopy = 'A server error occurred. Please try again later.';
+
+    testWidgets('failed scope switch: banner with Retry, switch usable, no other-scope data', (tester) async {
+      final repo = FakeTodayRepository([today(), boom, boom, today(needs: [needsJson(client: 'Back again')])]);
+      await pump(tester, who: user(Role.owner, staffId: 'st-me'), repo: repo);
+      await tester.tap(find.text('Me'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SbSkeleton), findsNothing);
+      expect(find.text(serverCopy), findsOneWidget);
+      expect(find.text('Sarah Connor'), findsNothing);
+      expect(tester.widget<SbSegmentedControl>(find.byType(SbSegmentedControl)).index, 1);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sarah Connor'), findsNothing);
+      expect(find.text(serverCopy), findsOneWidget);
+
+      await tester.tap(find.text('All staff'));
+      await tester.pumpAndSettle();
+      expect(find.text('Back again'), findsOneWidget);
+      expect(find.byType(SbErrorBanner), findsNothing);
+      expect(repo.staffIds, [null, 'st-me', 'st-me', null]);
+    });
+
+    testWidgets('failed rebuild after a session change shows the banner too', (tester) async {
+      final repo = FakeTodayRepository([today(), boom]);
+      await pump(tester, repo: repo);
+      ProviderScope.containerOf(tester.element(find.byType(TodayScreen)))
+          .read(sessionEpochProvider.notifier)
+          .increment();
+      await tester.pumpAndSettle();
+      expect(find.byType(SbSkeleton), findsNothing);
+      expect(find.text(serverCopy), findsOneWidget);
+    });
+  });
+
+  group('decline form survives and is gated', () {
+    Future<void> openOther(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(SbSecondaryButton, 'Decline'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Other'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Sick day');
+      await tester.pump();
+    }
+
+    testWidgets('a failed refresh keeps the chosen chip and the typed text', (tester) async {
+      final repo = FakeTodayRepository([today(), const ApiError(message: 'x', status: 500, isServer: true)]);
+      await pump(tester, repo: repo);
+      await openOther(tester);
+      await pullToRefresh(tester);
+      expect(find.byType(SbErrorBanner), findsOneWidget);
+      expect(find.text('Sick day'), findsOneWidget);
+      expect(tester.widget<SbReasonChips>(find.byType(SbReasonChips)).selected, 3);
+    });
+
+    testWidgets('Confirm decline is disabled offline', (tester) async {
+      final repo = FakeTodayRepository([today(), ApiError.offline()]);
+      await pump(tester, repo: repo);
+      await openOther(tester);
+      await pullToRefresh(tester);
+      expect(find.textContaining('Offline, last updated'), findsOneWidget);
+      expect(tester.widget<SbDangerButton>(find.byType(SbDangerButton)).onPressed, isNull);
+      expect(find.text('Sick day'), findsOneWidget);
+    });
+  });
+
+  group('own-bookings view (AC 7a)', () {
+    final needs = [
+      needsJson(id: 'n-2', client: 'Need Late', start: '2026-10-29T08:00:00Z', end: '2026-10-29T08:30:00Z'),
+      needsJson(id: 'n-1', client: 'Need Early', start: '2026-10-29T07:00:00Z', end: '2026-10-29T07:30:00Z'),
+    ];
+    List<Map<String, dynamic>> chair() => [
+      chairJson(id: 'c-2', client: 'Chair Late', status: 'checked_in', start: '2026-10-29T04:00:00Z'),
+      chairJson(id: 'c-1', client: 'Chair Early', status: 'checked_in', start: '2026-10-29T03:15:00Z'),
+    ];
+    final up = [
+      upNextJson(id: 'u-2', client: 'Up Late', start: '2026-10-29T06:00:00Z', end: '2026-10-29T06:30:00Z'),
+      upNextJson(id: 'u-1', client: 'Up Early', start: '2026-10-29T05:00:00Z', end: '2026-10-29T05:30:00Z'),
+    ];
+    const tall = Size(390, 2400);
+    double y(WidgetTester t, String s) => t.getTopLeft(find.text(s)).dy;
+    SbCard cardOf(WidgetTester t, String s) =>
+        t.widget<SbCard>(find.ancestor(of: find.text(s), matching: find.byType(SbCard)).first);
+
+    testWidgets('all three lists are sorted by start time', (tester) async {
+      await pump(
+        tester,
+        who: user(Role.specialist, staffId: 'st-1'),
+        repo: FakeTodayRepository([today(needs: needs, chair: chair(), up: up)]),
+        size: tall,
+      );
+      expect(y(tester, 'Need Early'), lessThan(y(tester, 'Need Late')));
+      expect(y(tester, 'Chair Early'), lessThan(y(tester, 'Chair Late')));
+      expect(y(tester, 'Up Early'), lessThan(y(tester, 'Up Late')));
+    });
+
+    testWidgets('All staff keeps the API order and highlights nothing', (tester) async {
+      await pump(
+        tester,
+        who: user(Role.owner, staffId: 'st-1'),
+        repo: FakeTodayRepository([today(needs: needs, chair: chair(), up: up)]),
+        size: tall,
+      );
+      expect(y(tester, 'Chair Late'), lessThan(y(tester, 'Chair Early')));
+      expect(y(tester, 'Up Late'), lessThan(y(tester, 'Up Early')));
+      expect(find.text('Next'), findsNothing);
+      expect(tester.widget<SbDividedCard>(find.byType(SbDividedCard)).highlightIndex, isNull);
+    });
+
+    testWidgets('the next booking is highlighted when it is in the chair section', (tester) async {
+      await pump(
+        tester,
+        who: user(Role.specialist, staffId: 'st-1'),
+        repo: FakeTodayRepository([today(needs: [], chair: chair(), up: up)]),
+        size: tall,
+      );
+      expect(find.text('Next'), findsOneWidget);
+      expect(cardOf(tester, 'Chair Early').highlight, isTrue);
+      expect(cardOf(tester, 'Chair Late').highlight, isFalse);
+      expect(tester.widget<SbDividedCard>(find.byType(SbDividedCard)).highlightIndex, isNull);
+    });
+
+    testWidgets('the next booking is highlighted when it is in up next', (tester) async {
+      await pump(
+        tester,
+        who: user(Role.specialist, staffId: 'st-1'),
+        repo: FakeTodayRepository([today(needs: [], chair: [], up: up)]),
+        size: tall,
+      );
+      expect(find.text('Next'), findsOneWidget);
+      expect(tester.widget<SbDividedCard>(find.byType(SbDividedCard)).highlightIndex, 0);
+    });
+  });
+
+  group('phone design', () {
+    final two = [
+      needsJson(id: 'b-1', client: 'Isuru'),
+      needsJson(id: 'b-2', client: 'Ravindu', returning: false, start: '2026-10-30T05:00:00Z', expires: null),
+    ];
+    Future<void> pumpTwo(WidgetTester tester) => pump(
+      tester,
+      repo: FakeTodayRepository([today(needs: two, chair: [])]),
+      size: const Size(390, 1600),
+    );
+
+    testWidgets('request card: date and time in a left column, details on the right', (tester) async {
+      await pumpTwo(tester);
+      final name = tester.getTopLeft(find.text('Isuru'));
+      final day = tester.getTopLeft(find.text('Today'));
+      final time = tester.getTopLeft(find.text('10:00 AM'));
+      expect(day.dx, lessThan(name.dx));
+      expect(time.dx, day.dx);
+      expect(time.dy, greaterThan(day.dy));
+      expect((day.dy - name.dy).abs(), lessThan(8));
+      expect(tester.getTopLeft(find.text('25 min ago').first).dx, name.dx);
+    });
+
+    testWidgets('date is orange and the card tinted only for Today', (tester) async {
+      await pumpTwo(tester);
+      Color color(String s) => tester.widget<Text>(find.text(s)).style!.color!;
+      SbCard card(String s) =>
+          tester.widget<SbCard>(find.ancestor(of: find.text(s), matching: find.byType(SbCard)).first);
+      expect(color('Today'), SbColors.amber);
+      expect(color('Fri 30 Oct'), SbColors.muted);
+      expect(card('Isuru').highlight, isTrue);
+      expect(card('Ravindu').highlight, isFalse);
+    });
+
+    testWidgets('section caption reads "Requests and changes" beside the title', (tester) async {
+      // Wider than 390 only because the square test font is much wider than Manrope.
+      await pump(tester, repo: FakeTodayRepository([today(needs: two, chair: [])]), size: const Size(600, 1600));
+      final caption = tester.getCenter(find.text('Requests and changes'));
+      final pill = tester.getCenter(find.byType(SbCountPill));
+      expect((caption.dy - pill.dy).abs(), lessThan(12));
+      expect(caption.dx, greaterThan(pill.dx));
+    });
+
+    testWidgets('Confirm decline and Back sit side by side', (tester) async {
+      await pump(tester);
+      await tester.tap(find.widgetWithText(SbSecondaryButton, 'Decline'));
+      await tester.pumpAndSettle();
+      final confirm = tester.getRect(find.byType(SbDangerButton));
+      final back = tester.getRect(find.widgetWithText(SbSecondaryButton, 'Back'));
+      expect(back.left, greaterThan(confirm.right));
+      expect(back.center.dy, closeTo(confirm.center.dy, 1));
+    });
+
+    testWidgets('up next is one divided card', (tester) async {
+      await pump(
+        tester,
+        repo: FakeTodayRepository([
+          today(needs: [], chair: [], up: [upNextJson(id: 'u-1'), upNextJson(id: 'u-2', client: 'Bo')]),
+        ]),
+      );
+      expect(find.byType(SbDividedCard), findsOneWidget);
+      expect(find.ancestor(of: find.text('Ann Lee'), matching: find.byType(SbDividedCard)), findsOneWidget);
+      expect(find.ancestor(of: find.text('Bo'), matching: find.byType(SbDividedCard)), findsOneWidget);
+    });
+
+    testWidgets('in-chair avatar shows the specialist initials', (tester) async {
+      await pump(tester);
+      expect(find.text('BB'), findsOneWidget); // Bob Barber
+    });
+  });
+
   group('realtime', () {
     testWidgets('a push event adds a new request at the top without pull to refresh', (tester) async {
       final source = _FakeSource();
@@ -485,7 +702,7 @@ void main() {
         final size = tester.getSize(find.widgetWithText(InkWell, label).first);
         expect(size.height, greaterThanOrEqualTo(44), reason: label);
       }
-      expect(tester.getSize(find.widgetWithText(InkWell, 'Me')).height, greaterThanOrEqualTo(40));
+      expect(tester.getSize(find.widgetWithText(InkWell, 'Me')).height, greaterThanOrEqualTo(44));
       handle.dispose();
     });
 

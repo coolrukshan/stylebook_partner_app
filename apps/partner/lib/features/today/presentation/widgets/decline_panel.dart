@@ -2,11 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:sb_ui/sb_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../today_labels.dart';
 
 /// In-place decline form: pick a reason (Other needs text), then confirm in danger style.
 class DeclinePanel extends StatefulWidget {
-  const DeclinePanel({super.key, required this.busy, required this.onConfirm, required this.onBack, this.errorText});
+  const DeclinePanel({
+    super.key,
+    required this.busy,
+    required this.onConfirm,
+    required this.onBack,
+    this.enabled = true,
+    this.errorText,
+  });
   final bool busy;
+
+  /// False while offline: the form stays, Confirm does not.
+  final bool enabled;
   final ValueChanged<String> onConfirm;
   final VoidCallback onBack;
   final String? errorText;
@@ -75,13 +86,26 @@ class _DeclinePanelState extends State<DeclinePanel> {
           Text(widget.errorText!, style: context.text.bodySmall!.copyWith(color: SbColors.danger)),
         ],
         const SizedBox(height: SbTokens.gap12),
-        SbDangerButton(
-          label: l10n.confirmDecline,
-          loading: widget.busy,
-          onPressed: reason == null ? null : () => widget.onConfirm(reason),
-        ),
-        const SizedBox(height: SbTokens.gap8),
-        SbSecondaryButton(label: l10n.back, onPressed: widget.busy ? null : widget.onBack),
+        _actions(context, l10n, reason),
+      ],
+    );
+  }
+
+  Widget _actions(BuildContext context, AppLocalizations l10n, String? reason) {
+    final confirm = SbDangerButton(
+      label: l10n.confirmDecline,
+      loading: widget.busy,
+      onPressed: reason == null || !widget.enabled ? null : () => widget.onConfirm(reason),
+    );
+    final back = SbSecondaryButton(label: l10n.back, onPressed: widget.busy ? null : widget.onBack);
+    if (isLargeText(context)) {
+      return Column(children: [confirm, const SizedBox(height: SbTokens.gap8), back]);
+    }
+    return Row(
+      children: [
+        Expanded(child: confirm),
+        const SizedBox(width: SbTokens.gap8),
+        Expanded(child: back),
       ],
     );
   }

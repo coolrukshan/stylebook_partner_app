@@ -6,15 +6,13 @@ import '../../../l10n/app_localizations.dart';
 import '../data/models/today_models.dart';
 import '../application/request_card_controller.dart';
 
-/// "Today 4:00 PM" when [startUtc] falls on the salon's current day, else `Tue 27 Oct, 10:30 AM`.
+/// "Today" when [startUtc] falls on the salon's current day, else `Tue 27 Oct`.
 /// Both days are computed in the salon time zone, never the device's.
-String bookingWhenLabel(AppLocalizations l10n, DateTime startUtc, DateTime nowUtc, String timeZone) {
+({String label, bool isToday}) bookingDayLabel(AppLocalizations l10n, DateTime startUtc, DateTime nowUtc, String timeZone) {
   final start = SalonClock.toSalonTime(startUtc, timeZone);
   final now = SalonClock.toSalonTime(nowUtc, timeZone);
-  if (start.year == now.year && start.month == now.month && start.day == now.day) {
-    return l10n.todayAt(SbFormat.time(startUtc, timeZone: timeZone));
-  }
-  return SbFormat.dateTime(startUtc, timeZone: timeZone);
+  final isToday = start.year == now.year && start.month == now.month && start.day == now.day;
+  return (label: isToday ? l10n.todayTitle : SbFormat.dayLabel(startUtc, timeZone: timeZone), isToday: isToday);
 }
 
 /// Header title date from the API's `date` (`2026-10-29`): `Thu 29 Oct`. Parsed as a plain date.

@@ -47,12 +47,14 @@ Map<String, dynamic> chairJson({
   String status = 'in_service',
   String client = 'John Doe',
   String staffId = 'st-2',
+  String start = '2026-10-29T03:00:00Z',
+  String end = '2026-10-29T04:30:00Z',
 }) => {
   'booking_id': id,
   'client_name': client,
   'services': [serviceJson(name: 'Beard Trim', staff: 'Bob Barber', staffId: staffId, minutes: 30)],
-  'start_time_utc': '2026-10-29T03:00:00Z',
-  'end_time_utc': '2026-10-29T04:30:00Z',
+  'start_time_utc': start,
+  'end_time_utc': end,
   'total_cents': 200000,
   'status': status,
   'staff_id': staffId,
@@ -61,13 +63,19 @@ Map<String, dynamic> chairJson({
   'remaining_minutes': 15,
 };
 
-Map<String, dynamic> upNextJson({String id = 'u-1', String start = '2026-10-29T05:00:00Z', String staffId = 'st-1'}) =>
+Map<String, dynamic> upNextJson({
+  String id = 'u-1',
+  String client = 'Ann Lee',
+  String start = '2026-10-29T05:00:00Z',
+  String end = '2026-10-29T05:45:00Z',
+  String staffId = 'st-1',
+}) =>
     {
       'booking_id': id,
-      'client_name': 'Ann Lee',
+      'client_name': client,
       'services': [serviceJson(staffId: staffId)],
       'start_time_utc': start,
-      'end_time_utc': '2026-10-29T05:45:00Z',
+      'end_time_utc': end,
       'total_cents': 100000,
       'status': 'confirmed',
       'staff_id': staffId,
@@ -154,7 +162,7 @@ class _FixedNow extends NowNotifier {
 
 /// Overrides that keep Today tests off the network and free of timers.
 List<Override> todayTestOverrides({
-  FakeTodayRepository? today,
+  TodayRepository? today,
   FakeBookingActionsRepository? actions,
   DateTime? now,
   bool declineEnabled = true,

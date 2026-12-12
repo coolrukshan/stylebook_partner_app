@@ -14,6 +14,7 @@ class NeedsOkSection extends StatelessWidget {
     required this.now,
     required this.nextId,
     required this.actionsEnabled,
+    required this.highlightToday,
     this.title,
     this.showCaption = true,
   });
@@ -23,6 +24,9 @@ class NeedsOkSection extends StatelessWidget {
   final DateTime now;
   final String? nextId;
   final bool actionsEnabled;
+
+  /// Salon view tints today's requests; own-bookings views tint only the next one.
+  final bool highlightToday;
   final String? title;
   final bool showCaption;
 
@@ -47,6 +51,7 @@ class NeedsOkSection extends StatelessWidget {
               timeZone: timeZone,
               now: now,
               isNext: item.bookingId == nextId,
+              highlightToday: highlightToday,
               actionsEnabled: actionsEnabled,
             ),
             const SizedBox(height: SbTokens.gap12),

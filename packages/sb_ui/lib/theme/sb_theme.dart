@@ -112,6 +112,7 @@ class SbTokens extends ThemeExtension<SbTokens> {
   static const shadowNav = [BoxShadow(offset: Offset(0, 12), blurRadius: 28, color: Color(0x4D14100C))];
   static const shadowHero = [BoxShadow(offset: Offset(0, 18), blurRadius: 36, color: Color(0x473C1E0A))];
   static const shadowSheet = [BoxShadow(offset: Offset(0, -8), blurRadius: 24, color: Color(0x1F1A1512))];
+  static const shadowSidebarItem = [BoxShadow(offset: Offset(0, 4), blurRadius: 14, color: Color(0x2614100C))];
 
   // Radius
   static const rPill = 10.0;
@@ -151,6 +152,7 @@ class SbTokens extends ThemeExtension<SbTokens> {
   static const wideBreakpoint = 900.0;
   static const iconSmall = 20.0;
   static const otpBoxWidth = 46.0;
+  static const dateColumnWidth = 88.0;
   static const strokeThin = 2.0;
   static const strokeHairline = 1.0;
   static const strokeFocus = 1.5;
@@ -446,7 +448,7 @@ class SbChoiceChip extends StatelessWidget {
   final VoidCallback onTap;
   final bool onHeader;
 
-  /// Amber-tint variant used inside amber cards (e.g. decline reasons).
+  /// Selected state is amber tint instead of ink (e.g. decline reasons).
   final bool amber;
 
   @override
@@ -454,14 +456,14 @@ class SbChoiceChip extends StatelessWidget {
     final Color bg;
     final Color fg;
     final Color line;
-    if (selected) {
+    if (selected && amber) {
+      bg = SbColors.amberTint;
+      fg = SbColors.amberDark;
+      line = SbColors.amber;
+    } else if (selected) {
       bg = SbColors.ink;
       fg = Colors.white;
       line = Colors.transparent;
-    } else if (amber) {
-      bg = SbColors.amberTint;
-      fg = SbColors.amberDark;
-      line = SbColors.amberBorder;
     } else if (onHeader) {
       bg = Colors.white.withValues(alpha: 0.22);
       fg = Colors.white;
@@ -477,28 +479,37 @@ class SbChoiceChip extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(SbTokens.rChip),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          constraints: const BoxConstraints(minHeight: 38),
-          padding: EdgeInsets.symmetric(horizontal: onHeader ? 18 : 16, vertical: 9),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(SbTokens.rChip),
-            border: Border.all(color: line),
-            boxShadow: selected && !onHeader ? SbTokens.shadowChip : null,
+        // The pill is 38 px; the tap area around it is the 44 px minimum.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: SbTokens.minTouch),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              constraints: const BoxConstraints(minHeight: 38),
+              padding: EdgeInsets.symmetric(horizontal: onHeader ? 18 : 16, vertical: 9),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(SbTokens.rChip),
+                border: Border.all(color: line),
+                boxShadow: selected && !onHeader && !amber ? SbTokens.shadowChip : null,
+              ),
+              child: Text(label,
+                  style: context.text.labelMedium!.copyWith(
+                      color: fg, fontSize: onHeader ? 14 : 13, fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
+            ),
           ),
-          child: Text(label,
-              style: context.text.labelMedium!.copyWith(
-                  color: fg, fontSize: onHeader ? 14 : 13, fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
         ),
       ),
     );
   }
 }
 
-/// White rounded card with warm shadow.
+/// White rounded card with warm shadow. [highlight] switches to the amber surface and border.
 class SbCard extends StatelessWidget {
-  const SbCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.radius = SbTokens.rCard});
+  const SbCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.radius = SbTokens.rCard, this.highlight = false});
+  final bool highlight;
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
@@ -507,9 +518,9 @@ class SbCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: SbColors.surface,
+          color: highlight ? SbColors.amberSurface : SbColors.surface,
           borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: SbColors.border),
+          border: Border.all(color: highlight ? SbColors.amberBorder : SbColors.border),
           boxShadow: SbTokens.shadowCard,
         ),
         child: Material(

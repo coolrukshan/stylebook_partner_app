@@ -101,7 +101,7 @@
   "statInChair": "In the chair",
   "statCompleted": "Completed",
   "needsOkTitle": "Needs your OK",
-  "needsOkCaption": "Accept or decline new requests",
+  "needsOkCaption": "Requests and changes",
   "needsOkEmpty": "Nothing needs your OK",
   "needsActionTitle": "Needs your action",
   "tabBookingRequests": "Booking requests",
@@ -111,7 +111,7 @@
   "decline": "Decline",
   "confirmDecline": "Confirm decline",
   "back": "Back",
-  "declineReasonLabel": "Reason for declining",
+  "declineReasonLabel": "Reason (the client sees it)",
   "reasonFullyBooked": "Fully booked",
   "reasonSpecialistUnavailable": "Specialist unavailable",
   "reasonServiceNotOffered": "Service not offered",
@@ -215,14 +215,6 @@
       "day": {
         "type": "String"
       },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "todayAt": "Today {time}",
-  "@todayAt": {
-    "placeholders": {
       "time": {
         "type": "String"
       }

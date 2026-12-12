@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sb_core/sb_core.dart';
 import 'package:sb_ui/sb_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -18,6 +19,7 @@ class RequestCard extends ConsumerWidget {
     required this.timeZone,
     required this.now,
     this.isNext = false,
+    this.highlightToday = false,
     this.actionsEnabled = true,
   });
 
@@ -25,6 +27,7 @@ class RequestCard extends ConsumerWidget {
   final String timeZone;
   final DateTime now;
   final bool isNext;
+  final bool highlightToday;
   final bool actionsEnabled;
 
   @override
@@ -40,46 +43,61 @@ class RequestCard extends ConsumerWidget {
       if (item.bookingForName != null) l10n.bookedFor(item.bookingForName!),
     ].join(' · ');
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isNext ? SbColors.amberSurface : SbColors.surface,
-        borderRadius: BorderRadius.circular(SbTokens.rCard),
-        border: Border.all(color: isNext ? SbColors.amberBorder : SbColors.border),
-        boxShadow: SbTokens.shadowCard,
-      ),
-      padding: const EdgeInsets.all(SbTokens.gap16),
+    final day = bookingDayLabel(l10n, item.startTimeUtc, now, timeZone);
+    final when = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          day.label,
+          style: context.text.labelMedium!.copyWith(color: day.isToday ? SbColors.amber : SbColors.muted),
+        ),
+        Text(SbFormat.time(item.startTimeUtc, timeZone: timeZone), style: context.text.titleMedium),
+        if (isNext) Text(l10n.nextBookingLabel, style: context.text.labelSmall!.copyWith(color: SbColors.amberDark)),
+      ],
+    );
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: SbTokens.gap8,
+          runSpacing: SbTokens.gap4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(item.clientName, style: context.text.titleMedium),
+            if (item.isReturningClient)
+              _Tag(l10n.tagReturning)
+            else
+              _Tag(l10n.tagNewClient, color: SbColors.info, background: SbColors.infoBg),
+            if (item.isHomeVisit) _Tag(l10n.homeVisit),
+          ],
+        ),
+        const SizedBox(height: SbTokens.gap4),
+        Text(serviceLine(l10n, item), style: context.text.bodyMedium!.copyWith(color: SbColors.text2)),
+        const SizedBox(height: SbTokens.gap4),
+        Text(meta, style: context.text.bodySmall),
+        if (item.expiresAt != null)
+          Text(l10n.expiresIn(timeUntil(item.expiresAt!, now)), style: context.text.bodySmall),
+      ],
+    );
+
+    return SbCard(
+      highlight: isNext || (highlightToday && day.isToday),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: SbTokens.gap8,
-            runSpacing: SbTokens.gap4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                bookingWhenLabel(l10n, item.startTimeUtc, now, timeZone),
-                style: context.text.labelMedium!.copyWith(color: SbColors.amberDark),
-              ),
-              if (isNext) Text(l10n.nextBookingLabel, style: context.text.labelSmall!.copyWith(color: SbColors.amber)),
-              if (item.expiresAt != null)
-                Text(l10n.expiresIn(timeUntil(item.expiresAt!, now)), style: context.text.bodySmall),
-            ],
-          ),
-          const SizedBox(height: SbTokens.gap8),
-          Wrap(
-            spacing: SbTokens.gap8,
-            runSpacing: SbTokens.gap4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(item.clientName, style: context.text.titleMedium),
-              _Tag(item.isReturningClient ? l10n.tagReturning : l10n.tagNewClient),
-              if (item.isHomeVisit) _Tag(l10n.homeVisit),
-            ],
-          ),
-          const SizedBox(height: SbTokens.gap4),
-          Text(serviceLine(l10n, item), style: context.text.bodyMedium),
-          const SizedBox(height: SbTokens.gap4),
-          Text(meta, style: context.text.bodySmall),
+          // Large text: date and time move above the details instead of squeezing them.
+          if (isLargeText(context)) ...[
+            when,
+            const SizedBox(height: SbTokens.gap8),
+            details,
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: SbTokens.dateColumnWidth, child: when),
+                Expanded(child: details),
+              ],
+            ),
           const SizedBox(height: SbTokens.gap12),
           AnimatedSize(
             duration: const Duration(milliseconds: 180),
@@ -87,6 +105,7 @@ class RequestCard extends ConsumerWidget {
             child: declining
                 ? DeclinePanel(
                     busy: card.phase == CardPhase.declining,
+                    enabled: actionsEnabled,
                     errorText: card.failure?.kind == ActionFailureKind.validation ? card.failure!.message : null,
                     onBack: controller.closeDecline,
                     onConfirm: controller.decline,
@@ -100,7 +119,7 @@ class RequestCard extends ConsumerWidget {
                           onPressed: canAct ? controller.accept : null,
                         ),
                       ),
-                      const SizedBox(width: SbTokens.gap12),
+                      const SizedBox(width: SbTokens.gap8),
                       Expanded(
                         child: SbSecondaryButton(
                           label: l10n.decline,
@@ -117,13 +136,15 @@ class RequestCard extends ConsumerWidget {
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag(this.text);
+  const _Tag(this.text, {this.color = SbColors.text2, this.background = SbColors.soft});
   final String text;
+  final Color color;
+  final Color background;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: SbTokens.gap8, vertical: SbTokens.gap4 / 2),
-    decoration: BoxDecoration(color: SbColors.soft, borderRadius: BorderRadius.circular(SbTokens.rPill)),
-    child: Text(text, style: context.text.labelSmall!.copyWith(color: SbColors.text2)),
+    decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(SbTokens.rPill)),
+    child: Text(text, style: context.text.labelSmall!.copyWith(color: color)),
   );
 }

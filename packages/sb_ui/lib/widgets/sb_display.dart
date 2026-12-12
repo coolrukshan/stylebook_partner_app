@@ -26,19 +26,19 @@ class SbStatCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          Text(label, style: context.text.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: SbTokens.gap4),
           Text(
             value,
             style: context.text.headlineSmall!.copyWith(color: highlight ? SbColors.amberDark : SbColors.text),
           ),
-          const SizedBox(height: SbTokens.gap4),
-          Text(label, style: context.text.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
         ],
       ),
     ),
   );
 }
 
-/// Small amber count bubble next to a section title.
+/// Small black count bubble next to a section title.
 class SbCountPill extends StatelessWidget {
   const SbCountPill(this.count, {super.key});
   final int count;
@@ -47,7 +47,7 @@ class SbCountPill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minWidth: SbTokens.iconSmall),
     padding: const EdgeInsets.symmetric(horizontal: SbTokens.gap8, vertical: SbTokens.gap4 / 2),
-    decoration: BoxDecoration(color: SbColors.amber, borderRadius: BorderRadius.circular(SbTokens.rPill)),
+    decoration: BoxDecoration(color: SbColors.ink, borderRadius: BorderRadius.circular(SbTokens.rPill)),
     child: Text(
       '$count',
       textAlign: TextAlign.center,
@@ -56,7 +56,8 @@ class SbCountPill extends StatelessWidget {
   );
 }
 
-/// Section title row with an optional count, caption and trailing widget (e.g. a link).
+/// Section title row with an optional count, a caption at the far side (it wraps under the title
+/// when there is no room) and a trailing widget (e.g. a link).
 class SbSectionHeader extends StatelessWidget {
   const SbSectionHeader({super.key, required this.title, this.count, this.caption, this.trailing});
   final String title;
@@ -65,30 +66,39 @@ class SbSectionHeader extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: SbTokens.sectionTop, bottom: SbTokens.sectionBottom),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final heading = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Semantics(header: true, child: Text(title, style: context.text.titleLarge)),
-                  ),
-                  if (count != null) ...[const SizedBox(width: SbTokens.gap8), SbCountPill(count!)],
-                ],
-              ),
-            ),
-            ?trailing,
-          ],
+        Flexible(
+          child: Semantics(header: true, child: Text(title, style: context.text.titleLarge)),
         ),
-        if (caption != null) ...[const SizedBox(height: SbTokens.gap4), Text(caption!, style: context.text.bodySmall)],
+        if (count != null) ...[const SizedBox(width: SbTokens.gap8), SbCountPill(count!)],
       ],
-    ),
-  );
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: SbTokens.sectionTop, bottom: SbTokens.sectionBottom),
+      child: Row(
+        children: [
+          Expanded(
+            child: caption == null
+                ? Align(alignment: AlignmentDirectional.centerStart, child: heading)
+                : SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: SbTokens.gap12,
+                      runSpacing: SbTokens.gap4,
+                      children: [heading, Text(caption!, style: context.text.bodySmall)],
+                    ),
+                  ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
 }
 
 /// Loading placeholder block. Static (no animation) so tests and reduced-motion users are fine.
@@ -163,6 +173,43 @@ class SbAvatar extends StatelessWidget {
       alignment: Alignment.center,
       decoration: const BoxDecoration(shape: BoxShape.circle, color: SbColors.amberTint),
       child: Text(initialsOf(name), style: context.text.labelMedium!.copyWith(color: SbColors.amberDark)),
+    ),
+  );
+}
+
+/// One card holding several rows separated by dividers. The row at [highlightIndex] gets the
+/// amber surface and border.
+class SbDividedCard extends StatelessWidget {
+  const SbDividedCard({super.key, required this.children, this.highlightIndex});
+  final List<Widget> children;
+  final int? highlightIndex;
+
+  @override
+  Widget build(BuildContext context) => SbCard(
+    padding: const EdgeInsets.all(SbTokens.strokeHairline), // keeps the card border visible
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(SbTokens.rCard - SbTokens.strokeHairline),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(height: SbTokens.strokeHairline),
+            DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: i == highlightIndex ? Border.all(color: SbColors.amberBorder) : null,
+              ),
+              child: ColoredBox(
+                color: i == highlightIndex ? SbColors.amberSurface : Colors.transparent,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Padding(padding: const EdgeInsets.all(SbTokens.gap16), child: children[i]),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     ),
   );
 }
