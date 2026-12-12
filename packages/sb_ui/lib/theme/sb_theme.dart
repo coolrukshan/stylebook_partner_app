@@ -153,6 +153,13 @@ class SbTokens extends ThemeExtension<SbTokens> {
   static const iconSmall = 20.0;
   static const otpBoxWidth = 46.0;
   static const dateColumnWidth = 88.0;
+  static const fab = 56.0;
+  static const calendarHourHeight = 96.0;
+  static const calendarColumnMinWidth = 160.0;
+  static const calendarDayMinWidth = 140.0; // a day column in the week grid
+  static const calendarGutter = 80.0; // hour labels beside the day grid
+  static const calendarTimeColumn = 80.0; // start time beside an agenda card
+  static const calendarMinBodyHeight = 360.0; // shorter than this and the page scrolls instead
   static const strokeThin = 2.0;
   static const strokeHairline = 1.0;
   static const strokeFocus = 1.5;
@@ -278,6 +285,8 @@ abstract final class SbTheme {
       extensions: [SbTokens.light()],
       splashFactory: InkRipple.splashFactory,
       dividerTheme: const DividerThemeData(color: SbColors.border, thickness: 1, space: 1),
+      // Without this the headings use titleSmall, which the app does not define (Material font).
+      dataTableTheme: DataTableThemeData(headingTextStyle: text.labelMedium, dataTextStyle: text.bodyMedium),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
@@ -886,11 +895,17 @@ class SbFloatingNav extends StatelessWidget {
 
   Widget _labelled(BuildContext context, int i) {
     final c = i == index ? Colors.white : SbColors.navInactiveLabelled;
-    return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Icon(items[i].icon, size: 22, color: c),
-      const SizedBox(height: 4),
-      Text(items[i].label, style: context.text.labelSmall!.copyWith(color: c, fontWeight: FontWeight.w600)),
-    ]);
+    // Large text shrinks to the item instead of overflowing the bar.
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(items[i].icon, size: 22, color: c),
+          const SizedBox(height: 4),
+          Text(items[i].label, style: context.text.labelSmall!.copyWith(color: c, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    );
   }
 }
 

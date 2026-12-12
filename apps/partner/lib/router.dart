@@ -8,6 +8,7 @@ import 'features/auth/presentation/change_password_screen.dart';
 import 'features/auth/presentation/session_loading_screen.dart';
 import 'features/auth/presentation/sign_in_screen.dart';
 import 'features/auth/presentation/verify_code_screen.dart';
+import 'features/calendar/presentation/calendar_screen.dart';
 import 'features/today/presentation/today_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'shell/partner_shell.dart';
@@ -91,7 +92,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [GoRoute(path: kHomePath, builder: (context, state) => const TodayScreen())],
           ),
           StatefulShellBranch(
-            routes: [GoRoute(path: kCalendarPath, builder: (context, state) => const PlaceholderPage())],
+            routes: [GoRoute(path: kCalendarPath, builder: (context, state) => const CalendarScreen())],
           ),
           // Placeholder until P-09; exercises the role table.
           StatefulShellBranch(
