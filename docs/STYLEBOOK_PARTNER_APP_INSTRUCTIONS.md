@@ -57,7 +57,7 @@ Layout on web/tablet: cream page (`background` with a soft amber glow top-right)
 | ID | Screen | Web/tablet | Phone |
 |---|---|---|---|
 | P-01 | Sign in | Mobile OTP or email + password | Same |
-| P-02 | Today | Stat cards (bookings, needs your OK with amber highlight, still to come, in the chair, completed), "Needs your action" tabs (booking requests, reschedule, staff leave) with black Accept and white Decline, in the chair now, arriving in the next 2 hours, today's schedule, earnings and stock summary | Home tab: stats, needs your OK, in the chair, up next |
+| P-02 | Today | Stat cards (bookings, needs your OK with amber highlight, still to come, in the chair, completed), "Needs your OK" tabs (booking requests, reschedule, staff leave) with black Accept and white Decline, in the chair now, arriving in the next 2 hours, today's schedule, earnings and stock summary | Home tab: stats, needs your OK, in the chair, up next |
 | P-03 | Calendar | Day (staff columns, now line) / Week / List, date nav, staff filter chips | Round day strip (selected black) + agenda list, staff chips, black FAB for new booking |
 | P-04 | Booking detail | Side panel: client (photo, hair type, notes for salons), services, visit plan, reference photo, status actions | Bottom sheet |
 | P-05 | Move / no-show / message | Free-slot chips, no-show confirm with fee (red confirm), message box (app and SMS) | In the sheet |

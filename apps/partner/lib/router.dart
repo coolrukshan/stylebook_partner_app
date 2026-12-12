@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:sb_core/sb_core.dart';
-import 'package:sb_ui/sb_ui.dart';
 
 import 'features/auth/application/providers.dart';
 import 'features/auth/application/session_controller.dart';
@@ -12,18 +10,10 @@ import 'features/auth/presentation/sign_in_screen.dart';
 import 'features/auth/presentation/verify_code_screen.dart';
 import 'features/today/presentation/today_screen.dart';
 import 'l10n/app_localizations.dart';
+import 'shell/partner_shell.dart';
 import 'shell/routes.dart';
 
 export 'shell/routes.dart' show safeFromTarget;
-
-/// Table of routes and their permitted roles.
-/// Paths missing from this table default to allowing all authenticated roles.
-final Map<String, Set<Role>> kRouteAllowedRoles = {
-  '/staff': {Role.owner, Role.manager},
-  '/staff/add': {Role.owner},
-  '/earnings/detail': {Role.owner},
-  '/settings': {Role.owner, Role.manager},
-};
 
 /// Listenable that notifies GoRouter to re-evaluate redirects on session changes.
 class RouterRefreshNotifier extends ChangeNotifier {
@@ -94,18 +84,31 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: kSignInPath, builder: (context, state) => const SignInScreen()),
       GoRoute(path: kVerifyPath, builder: (context, state) => const VerifyCodeScreen()),
       GoRoute(path: kChangePasswordPath, builder: (context, state) => const ChangePasswordScreen()),
-      GoRoute(path: kHomePath, builder: (context, state) => const TodayScreen()),
-      // Placeholder until P-09; exercises the role table.
-      GoRoute(
-        path: '/staff',
-        builder: (context, state) => Scaffold(
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(SbTokens.screenPadding),
-              child: Text(AppLocalizations.of(context).staffListPlaceholder),
-            ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => PartnerShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [GoRoute(path: kHomePath, builder: (context, state) => const TodayScreen())],
           ),
-        ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: kCalendarPath, builder: (context, state) => const PlaceholderPage())],
+          ),
+          // Placeholder until P-09; exercises the role table.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: kStaffPath,
+                builder: (context, state) => PlaceholderPage(text: AppLocalizations.of(context).staffListPlaceholder),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: kGalleryPath, builder: (context, state) => const PlaceholderPage())],
+          ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: kMorePath, builder: (context, state) => const PlaceholderPage())],
+          ),
+        ],
       ),
     ],
   );

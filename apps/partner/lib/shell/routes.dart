@@ -1,9 +1,24 @@
+import 'package:sb_core/sb_core.dart';
+
 /// Route paths and deep-link helpers shared by the router and screens.
 const kLoadingPath = '/loading';
 const kSignInPath = '/sign-in';
 const kVerifyPath = '/verify';
 const kChangePasswordPath = '/change-password';
 const kHomePath = '/';
+const kCalendarPath = '/calendar';
+const kStaffPath = '/staff';
+const kGalleryPath = '/gallery';
+const kMorePath = '/more';
+
+/// Table of routes and their permitted roles. The nav hides destinations with the same table.
+/// Paths missing from this table default to allowing all authenticated roles.
+final Map<String, Set<Role>> kRouteAllowedRoles = {
+  kStaffPath: {Role.owner, Role.manager},
+  '/staff/add': {Role.owner},
+  '/earnings/detail': {Role.owner},
+  '/settings': {Role.owner, Role.manager},
+};
 
 /// Paths that belong to the sign-in flow. They are never saved as a deep link.
 const kAuthPaths = {kLoadingPath, kSignInPath, kVerifyPath, kChangePasswordPath};
