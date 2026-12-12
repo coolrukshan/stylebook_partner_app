@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,11 +32,20 @@ class CalendarScreen extends ConsumerStatefulWidget {
 
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   Timer? _poll;
+
+  /// Runs while the API asked us to wait (429).
+  Timer? _cooldown;
   StreamSubscription<void>? _events;
   AppLifecycleListener? _lifecycle;
 
+  /// False while another tab is open.
+  bool? _visible;
+
   /// What the screen last asked for; polls and Retry reload it.
   CalendarQuery? _query;
+
+  /// The unfiltered request for the chip names, while they are still missing.
+  CalendarQuery? _rosterQuery;
 
   /// The last answer shown, kept while another date loads.
   CalendarResult? _lastGood;
@@ -44,28 +54,115 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   String? _rosterOwner;
   List<_Staff> _roster = const [];
 
+  /// Answers whose wait has been started, so a rebuild does not start it again.
+  final _held = Expando<bool>();
+
+  /// Set when a 403 made us drop the staff filter.
+  bool _filterReset = false;
+
   @override
   void initState() {
     super.initState();
-    _poll = Timer.periodic(kTodayPollInterval, (_) {
-      // Hidden tabs do not poll.
-      if (TickerMode.getValuesNotifier(context).value.enabled) _reload();
-    });
-    _events = ref.read(todayEventSourceProvider).events.listen((_) => _reload());
-    _lifecycle = AppLifecycleListener(onResume: _reload);
+    _startPolling();
+    _events = ref.read(todayEventSourceProvider).events.listen((_) => _reloadIfVisible());
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state == AppLifecycleState.resumed) {
+          _startPolling();
+          _returned();
+        } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+          _poll?.cancel();
+        }
+      },
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.valuesOf(context).enabled;
+    // Providers cannot change while building.
+    if (visible && _visible == false) WidgetsBinding.instance.addPostFrameCallback((_) => _returned());
+    _visible = visible;
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    _cooldown?.cancel();
     _events?.cancel();
     _lifecycle?.dispose();
     super.dispose();
   }
 
-  void _reload() {
+  void _startPolling() {
+    _poll?.cancel();
+    _poll = Timer.periodic(kTodayPollInterval, (_) => _reloadIfVisible());
+  }
+
+  /// Back on the tab or in the app: move on to a new today, and reload.
+  void _returned() {
+    if (!mounted || _visible == false) return;
+    final before = ref.read(calendarSelectionProvider);
+    ref.read(calendarSelectionProvider.notifier).syncToday();
+    final after = ref.read(calendarSelectionProvider);
+    // A new range is fetched by the rebuild.
+    if (rangeFor(before.view, before.date) == rangeFor(after.view, after.date)) _reload();
+  }
+
+  void _reloadIfVisible() {
+    if (_visible != false) _reload();
+  }
+
+  void _reload() => unawaited(_refresh());
+
+  /// Completes when the reload has finished; a failure is shown by the banner.
+  Future<void> _refresh() async {
+    if (!mounted || _cooldown != null) return;
+    final roster = _rosterQuery;
+    if (roster != null && _roster.isEmpty) ref.invalidate(calendarProvider(roster));
     final query = _query;
-    if (query != null && mounted) ref.invalidate(calendarProvider(query));
+    if (query == null) return;
+    ref.invalidate(calendarProvider(query));
+    try {
+      await ref.read(calendarProvider(query).future);
+    } catch (_) {}
+  }
+
+  /// A 429 stops polls, Retry and refresh until the time the API asked for, then reloads once.
+  void _holdIfRateLimited(AsyncValue<CalendarResult> answer) {
+    final error = answer.error;
+    if (answer.isLoading || error is! ApiError || error.status != 429 || _held[answer] == true) return;
+    final wait = error.retryAfter;
+    if (wait == null) return;
+    _held[answer] = true;
+    _cooldown?.cancel();
+    _cooldown = Timer(Duration(seconds: wait), () {
+      setState(() => _cooldown = null);
+      final app = WidgetsBinding.instance.lifecycleState;
+      if (app != AppLifecycleState.paused && app != AppLifecycleState.hidden) _reloadIfVisible();
+    });
+  }
+
+  /// A refused filter goes back to the own column (Everyone without one). Already there: nothing
+  /// more to try, so this cannot loop.
+  void _resetIfForbidden(AsyncValue<CalendarResult> answer) {
+    final error = answer.error;
+    if (answer.isLoading || error is! ApiError || error.status != 403) return;
+    final user = ref.read(currentUserProvider);
+    if (user == null || user.role == Role.specialist) return;
+    if (ref.read(calendarSelectionProvider).staffId == user.staffId) return;
+    // Providers cannot change while building.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ref.read(calendarSelectionProvider).staffId == user.staffId) return;
+      setState(() => _filterReset = true);
+      ref.read(calendarSelectionProvider.notifier).selectStaff(user.staffId);
+    });
+  }
+
+  void _selectStaff(String? staffId) {
+    setState(() => _filterReset = false);
+    ref.read(calendarSelectionProvider.notifier).selectStaff(staffId);
   }
 
   @override
@@ -99,6 +196,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       staffId: selection.staffId,
     );
     final async = ref.watch(calendarProvider(query));
+    _holdIfRateLimited(async);
+    _resetIfForbidden(async);
     final current = async.value;
     if (current != null) _lastGood = current;
     final last = _lastGood;
@@ -116,13 +215,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     if (_rosterOwner != owner) {
       _rosterOwner = owner;
       _roster = const [];
+      _filterReset = false;
     }
+    _rosterQuery = null;
     CalendarResult? unfiltered = shown?.query.staffId == null ? shown : null;
     if (!specialist && query.staffId != null && _roster.isEmpty) {
       final today = salonToday(ref.read(clockProvider)(), user.timeZone);
-      unfiltered = ref
-          .watch(calendarProvider((owner: owner, from: today, to: today, view: CalendarView.day, staffId: null)))
-          .value;
+      final rosterQuery = _rosterQuery = (owner: owner, from: today, to: today, view: CalendarView.day, staffId: null);
+      final roster = ref.watch(calendarProvider(rosterQuery));
+      _holdIfRateLimited(roster);
+      unfiltered = roster.value;
     }
     if (unfiltered != null) {
       _roster = [for (final s in unfiltered.data.schedules) (id: s.staffId, name: s.staffName)];
@@ -131,23 +233,42 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final wide = MediaQuery.sizeOf(context).width >= SbTokens.wideBreakpoint;
     final canBook = !specialist;
     // Booking creation is P-06; until then the button says it is not here yet.
-    final VoidCallback? newBooking = shown?.isStale ?? false
+    final failure = async.error;
+    final offline = (shown?.isStale ?? false) || (failure is ApiError && failure.isOffline);
+    final VoidCallback? newBooking = offline
         ? null
         : () => ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(SnackBar(content: Text(l10n.comingSoon)));
+
+    final emptyAction = canBook
+        ? SbPrimaryButton(label: l10n.newBooking, expand: false, compact: true, onPressed: newBooking)
+        : null;
 
     final banners = <Widget>[
       if (shown?.isStale ?? false)
         SbErrorBanner(
           message: l10n.offlineLastUpdated(SbFormat.time(shown!.fetchedAt.toUtc(), timeZone: user.timeZone)),
         ),
+      if (_filterReset) SbErrorBanner(message: l10n.calFilterReset),
       if (error != null) ...[
-        SbErrorBanner(message: errorText(l10n, error), retryLabel: l10n.retry, onRetry: _reload),
+        SbErrorBanner(
+          message: errorText(l10n, error),
+          retryLabel: l10n.retry,
+          onRetry: _cooldown == null ? _reload : null,
+        ),
         if (shown != null && shown.query.from != query.from)
           Text(l10n.calShowing(dayText(shown.query.from)), style: context.text.bodySmall),
       ],
       if (shown != null && current == null && error == null) const LinearProgressIndicator(),
+      // The phone list says this itself; the grids need it said above them.
+      if (wide && shown != null && !hasBookings(shown.data, shown.query.from, shown.query.to))
+        SbEmptyState(
+          title: shown.query.view == CalendarView.day
+              ? l10n.calEmptyDay(dayText(shown.query.from))
+              : l10n.calEmptyRange(dayText(shown.query.from), dayText(shown.query.to)),
+          action: emptyAction,
+        ),
     ];
 
     final chips = specialist
@@ -158,11 +279,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             child: Row(
               children: [
                 for (final s in <({String? id, String name})>[(id: null, name: l10n.calEveryone), ..._roster]) ...[
-                  SbChoiceChip(
-                    label: s.name,
-                    selected: selection.staffId == s.id,
-                    onTap: () => ref.read(calendarSelectionProvider.notifier).selectStaff(s.id),
-                  ),
+                  SbChoiceChip(label: s.name, selected: selection.staffId == s.id, onTap: () => _selectStaff(s.id)),
                   const SizedBox(width: SbTokens.gap8),
                 ],
               ],
@@ -179,42 +296,58 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     final Widget content;
     if (shown == null) {
-      content = error != null ? const SizedBox.shrink() : const _Skeleton();
+      content = error != null ? const SliverToBoxAdapter() : const SliverToBoxAdapter(child: _Skeleton());
     } else {
       final q = shown.query;
-      final emptyAction = canBook
-          ? SbPrimaryButton(label: l10n.newBooking, expand: false, compact: true, onPressed: newBooking)
-          : null;
+      final filtered = q.staffId != null;
       if (!wide) {
-        content = RefreshIndicator(
-          onRefresh: () async => _reload(),
-          child: AgendaList(
-            data: shown.data,
-            from: q.from,
-            to: q.to,
-            view: q.view,
-            filtered: q.staffId != null,
-            emptyAction: emptyAction,
-          ),
+        content = AgendaList(
+          data: shown.data,
+          from: q.from,
+          to: q.to,
+          view: q.view,
+          filtered: filtered,
+          emptyAction: emptyAction,
         );
       } else {
+        const sides = EdgeInsets.symmetric(horizontal: SbTokens.screenPadding);
         final now = SalonClock.toSalonTime(ref.watch(nowProvider), user.timeZone);
-        content = Padding(
-          padding: const EdgeInsets.symmetric(horizontal: SbTokens.screenPadding),
-          child: switch (q.view) {
-            CalendarView.day => DayGrid(
-              data: shown.data,
-              date: q.from,
-              nowMinute: q.from == DateTime(now.year, now.month, now.day) ? now.hour * 60 + now.minute : null,
+        content = switch (q.view) {
+          // The grid scrolls its own hours, so it takes what is left of the screen, and on a short
+          // one a fixed height that the page scrolls to.
+          CalendarView.day => SliverLayoutBuilder(
+            builder: (context, c) => SliverToBoxAdapter(
+              child: SizedBox(
+                height: math.max(SbTokens.calendarMinBodyHeight, c.viewportMainAxisExtent - c.precedingScrollExtent),
+                child: Padding(
+                  padding: sides,
+                  child: DayGrid(
+                    key: const ValueKey('day-grid'),
+                    data: shown.data,
+                    date: q.from,
+                    nowMinute: q.from == DateTime(now.year, now.month, now.day) ? now.hour * 60 + now.minute : null,
+                  ),
+                ),
+              ),
             ),
-            CalendarView.week => WeekGrid(data: shown.data, from: q.from),
-            CalendarView.list => BookingTable(data: shown.data, from: q.from, to: q.to, emptyAction: emptyAction),
-          },
-        );
+          ),
+          CalendarView.week => SliverPadding(
+            padding: sides,
+            sliver: SliverToBoxAdapter(
+              child: WeekGrid(data: shown.data, from: q.from, filtered: filtered),
+            ),
+          ),
+          CalendarView.list => SliverPadding(
+            padding: sides,
+            sliver: SliverToBoxAdapter(
+              child: BookingTable(data: shown.data, from: q.from, to: q.to, filtered: filtered),
+            ),
+          ),
+        };
       }
     }
 
-    final column = Column(
+    final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
@@ -224,9 +357,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
+                    // The date drops under the title when large text leaves no room beside it.
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(child: Text(l10n.navCalendar, style: context.text.headlineMedium)),
+                        Text(l10n.navCalendar, style: context.text.headlineMedium),
                         _DateCaption(date: selection.date),
                       ],
                     ),
@@ -244,23 +380,34 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             padding: const EdgeInsets.fromLTRB(SbTokens.screenPadding, SbTokens.gap8, SbTokens.screenPadding, 0),
             child: b,
           ),
-        Expanded(child: content),
+      ],
+    );
+
+    // Header and content are one scroll view, so short screens and large text keep their room.
+    final Widget page = CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverToBoxAdapter(child: header),
+        content,
       ],
     );
 
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: wide || !canBook
-            ? column
+        child: wide
+            ? page
             : Stack(
                 children: [
-                  Positioned.fill(child: column),
-                  Positioned(
-                    right: SbTokens.screenPadding,
-                    bottom: SbTokens.gap16,
-                    child: SbFab(icon: Icons.add, label: l10n.newBooking, onPressed: newBooking),
+                  Positioned.fill(
+                    child: RefreshIndicator(onRefresh: _refresh, child: page),
                   ),
+                  if (canBook)
+                    Positioned(
+                      right: SbTokens.screenPadding,
+                      bottom: SbTokens.gap16,
+                      child: SbFab(icon: Icons.add, label: l10n.newBooking, onPressed: newBooking),
+                    ),
                 ],
               ),
       ),
@@ -352,8 +499,8 @@ class _Toolbar extends ConsumerWidget {
       runSpacing: SbTokens.gap8,
       children: [
         Text(l10n.navCalendar, style: context.text.headlineMedium),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             IconButton(
               onPressed: () => selection.step(-1),
@@ -380,13 +527,16 @@ class _Skeleton extends StatelessWidget {
   const _Skeleton();
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(SbTokens.screenPadding),
-    children: [
-      for (var i = 0; i < 4; i++) ...[
-        const SbSkeleton(height: SbTokens.featuredCardHeight / 5, radius: SbTokens.rCard),
-        const SizedBox(height: SbTokens.gap12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < 4; i++) ...[
+          const SbSkeleton(height: SbTokens.featuredCardHeight / 5, radius: SbTokens.rCard),
+          const SizedBox(height: SbTokens.gap12),
+        ],
       ],
-    ],
+    ),
   );
 }

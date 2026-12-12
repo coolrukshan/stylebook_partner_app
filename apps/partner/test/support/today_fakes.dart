@@ -167,12 +167,13 @@ List<Override> todayTestOverrides({
   DateTime? now,
   bool declineEnabled = true,
   TodayEventSource? eventSource,
+  DateTime Function()? clock,
 }) => [
   todayRepositoryProvider.overrideWithValue(today ?? FakeTodayRepository()),
   bookingActionsRepositoryProvider.overrideWithValue(actions ?? FakeBookingActionsRepository()),
   nowProvider.overrideWith(() => _FixedNow(now ?? kNow)),
   declineEnabledProvider.overrideWithValue(declineEnabled),
-  clockProvider.overrideWithValue(() => now ?? kNow),
+  clockProvider.overrideWithValue(clock ?? () => now ?? kNow),
   if (eventSource == null)
     todayAutoRefreshProvider.overrideWithValue(null)
   else ...[

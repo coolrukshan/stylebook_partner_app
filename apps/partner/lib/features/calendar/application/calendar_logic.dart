@@ -41,6 +41,36 @@ List<CalendarEntry> agendaFor(PartnerCalendar data, DateTime date) {
   ];
 }
 
+bool hasBookings(PartnerCalendar data, DateTime from, DateTime to) {
+  for (var d = from; !d.isAfter(to); d = addDays(d, 1)) {
+    if (agendaFor(data, d).isNotEmpty) return true;
+  }
+  return false;
+}
+
+typedef DayOff = ({String staffName, String? reason});
+
+/// Who is not there on [date]. [nobodyWorks] stands for everyone having a plain day not worked
+/// (no leave on any of them), so a closed day is said once instead of per person.
+({bool nobodyWorks, List<DayOff> off}) offOn(PartnerCalendar data, DateTime date) {
+  final days = [
+    for (final s in data.schedules)
+      if (s.dayOn(date) case final day?) (name: s.staffName, day: day),
+  ];
+  final nobody =
+      days.isNotEmpty &&
+      days.length == data.schedules.length &&
+      days.every((e) => !e.day.isWorking && e.day.timeOffReason == null);
+  return (
+    nobodyWorks: nobody,
+    off: [
+      if (!nobody)
+        for (final e in days)
+          if (e.day.isOff) (staffName: e.name, reason: e.day.timeOffReason),
+    ],
+  );
+}
+
 typedef LaneSlot = ({CalendarBooking booking, int lane, int lanes});
 
 /// Side-by-side lanes for overlapping cards in one column. [minMinutes] is the shortest card the
@@ -75,8 +105,9 @@ List<LaneSlot> layoutLanes(List<CalendarBooking> bookings, {int minMinutes = 0})
   return result;
 }
 
-/// Whole hours the time grid must cover.
-({int start, int end}) hourBounds(Iterable<CalendarDay> days) {
+/// Whole hours the time grid must cover. A booking takes at least [minMinutes], the height of the
+/// smallest card, so one at closing time is not cut off.
+({int start, int end}) hourBounds(Iterable<CalendarDay> days, {int minMinutes = 0}) {
   int? first, last;
   void cover(int from, int to) {
     first = math.min(first ?? from, from);
@@ -87,7 +118,7 @@ List<LaneSlot> layoutLanes(List<CalendarBooking> bookings, {int minMinutes = 0})
     final hours = d.workingHours;
     if (hours != null) cover(hours.startMinute, hours.endMinute);
     for (final b in d.bookings.where(isShown)) {
-      cover(b.startMinute, b.endMinute);
+      cover(b.startMinute, math.max(b.endMinute, b.startMinute + minMinutes));
     }
   }
   if (first == null) return (start: 9, end: 18);

@@ -19,6 +19,14 @@
 - Custom day grid and Flutter `DataTable`; no new packages. New in `sb_ui`: `SbWeekStrip`, `SbBookingTile`, `SbFab`.
 - Booking tap and New booking show "Coming soon" until P-04 and P-06.
 
+### Rev 2 addendum: code review fixes (after 13f9ded)
+- Header and content are one `CustomScrollView`; `AgendaList` is a sliver. The web Day grid takes the remaining height, at least `SbTokens.calendarMinBodyHeight`. Web Week and List scroll with the page.
+- Following today: returning to the tab or resuming the app reloads, and moves to the new today unless another date was picked. Polling stops while the app is paused or hidden.
+- Offline: New booking is disabled for any offline error; a day can be served from a cached week of the same account, salon and staff filter.
+- 403 resets the staff filter to own (Everyone without a `staff_id`) with a banner; 429 holds poll, push, Retry and refresh for `retryAfter`, then reloads once.
+- Week and List show who is off and days nobody works; web Day and Week have an empty state.
+- `sb_ui`: calendar size tokens, `dataTableTheme` with app text styles, floating nav labels shrink with large text (the shell itself overflowed).
+
 ## 1. Summary and dependencies
 Phone: week day-strip, staff chips, agenda list for the selected day, FAB. Web/tablet: Day view (column per specialist, time grid, now line), Week view, List view, date navigation. Tapping a booking opens P-04; FAB / "+ New booking" opens P-06.
 Depends on: P-01 (session, role, `SbFormat`, interceptors), P-02 (shell, `SbSkeleton`, `SbEmptyState`, `SbErrorBanner`, `SbSecondaryButton`, `SbAvatar`, `showSbSheet`, partner status labels). Consumed by: P-04 (opened with a `CalendarBookingOut` summary), P-05 (drag-to-move later), P-06 (prefill date/time/staff).

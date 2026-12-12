@@ -9,8 +9,10 @@ import '../../data/models/calendar_models.dart';
 import '../calendar_labels.dart';
 import 'calendar_tile.dart';
 
-const _gutter = 80.0;
 const _perMinute = SbTokens.calendarHourHeight / 60;
+
+/// Minutes the smallest card (a touch target) covers.
+final _minCardMinutes = (SbTokens.minTouch / _perMinute).ceil();
 
 /// Web/tablet Day view: a column per staff member against a time gutter.
 class DayGrid extends StatelessWidget {
@@ -23,15 +25,15 @@ class DayGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hours = hourBounds([for (final s in data.schedules) ?s.dayOn(date)]);
+    final hours = hourBounds([for (final s in data.schedules) ?s.dayOn(date)], minMinutes: _minCardMinutes);
     final top = hours.start * 60;
     final height = (hours.end - hours.start) * SbTokens.calendarHourHeight;
     final now = nowMinute;
     return LayoutBuilder(
       builder: (context, c) {
         final count = math.max(data.schedules.length, 1);
-        final column = math.max(SbTokens.calendarColumnMinWidth, (c.maxWidth - _gutter) / count);
-        final width = _gutter + column * count;
+        final column = math.max(SbTokens.calendarColumnMinWidth, (c.maxWidth - SbTokens.calendarGutter) / count);
+        final width = SbTokens.calendarGutter + column * count;
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: SizedBox(
@@ -41,7 +43,7 @@ class DayGrid extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const SizedBox(width: _gutter),
+                    const SizedBox(width: SbTokens.calendarGutter),
                     for (final s in data.schedules)
                       SizedBox(
                         width: column,
@@ -89,7 +91,7 @@ class DayGrid extends StatelessWidget {
                           for (var i = 0; i < data.schedules.length; i++)
                             Positioned(
                               key: ValueKey('column-${data.schedules[i].staffId}'),
-                              left: _gutter + i * column,
+                              left: SbTokens.calendarGutter + i * column,
                               width: column,
                               top: 0,
                               bottom: 0,
@@ -105,7 +107,7 @@ class DayGrid extends StatelessWidget {
                             Positioned(
                               key: const ValueKey('now-line'),
                               top: (now - top) * _perMinute,
-                              left: _gutter,
+                              left: SbTokens.calendarGutter,
                               right: 0,
                               child: const IgnorePointer(
                                 child: ColoredBox(
@@ -164,7 +166,7 @@ class _Column extends StatelessWidget {
     final d = day;
     if (d == null) return const SizedBox.shrink();
     final hours = d.workingHours;
-    final lanes = layoutLanes(d.bookings.where(isShown).toList(), minMinutes: (SbTokens.minTouch / _perMinute).ceil());
+    final lanes = layoutLanes(d.bookings.where(isShown).toList(), minMinutes: _minCardMinutes);
     return Stack(
       children: [
         if (d.isOff)

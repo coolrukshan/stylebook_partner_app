@@ -18,12 +18,15 @@ DateTime salonToday(DateTime now, String timeZone) {
 }
 
 class CalendarSelection {
-  const CalendarSelection({required this.date, required this.view, this.staffId});
+  const CalendarSelection({required this.date, required this.view, this.staffId, this.followsToday = true});
   final DateTime date;
   final CalendarView view;
 
   /// Null = Everyone.
   final String? staffId;
+
+  /// False once another date than today is picked; then a new day leaves [date] alone.
+  final bool followsToday;
 }
 
 /// Opens on Day, today, the signed-in worker's own column (Everyone without a `staff_id`).
@@ -42,9 +45,15 @@ class CalendarSelectionNotifier extends Notifier<CalendarSelection> {
 
   CalendarSelection _initial() => CalendarSelection(date: _today, view: CalendarView.day, staffId: _user?.staffId);
 
-  void selectDate(DateTime date) => state = CalendarSelection(date: date, view: state.view, staffId: state.staffId);
+  void selectDate(DateTime date) =>
+      state = CalendarSelection(date: date, view: state.view, staffId: state.staffId, followsToday: date == _today);
 
   void goToToday() => selectDate(_today);
+
+  /// Moves on to the new day when the screen was showing today.
+  void syncToday() {
+    if (state.followsToday && state.date != _today) goToToday();
+  }
 
   /// Moves by the unit of the current view.
   void step(int direction) => selectDate(
@@ -64,12 +73,12 @@ class CalendarSelectionNotifier extends Notifier<CalendarSelection> {
     if (view == state.view) return;
     state = view == CalendarView.day
         ? _initial()
-        : CalendarSelection(date: state.date, view: view, staffId: state.staffId);
+        : CalendarSelection(date: state.date, view: view, staffId: state.staffId, followsToday: state.followsToday);
   }
 
   void selectStaff(String? staffId) {
     if (_user?.role == Role.specialist) return;
-    state = CalendarSelection(date: state.date, view: state.view, staffId: staffId);
+    state = CalendarSelection(date: state.date, view: state.view, staffId: staffId, followsToday: state.followsToday);
   }
 }
 
@@ -93,6 +102,24 @@ class CalendarResult {
 /// Last good answer per request, in memory (a drift store would replace it).
 final calendarCacheProvider = Provider<Map<CalendarQuery, CalendarResult>>((ref) => {});
 
+/// The newest cached answer that covers [query]: the same request, or for a day, a week of the same
+/// account, salon and staff filter that contains it.
+CalendarResult? _cached(Map<CalendarQuery, CalendarResult> cache, CalendarQuery query) {
+  var best = cache[query];
+  if (query.view != CalendarView.day) return best;
+  for (final r in cache.values) {
+    final q = r.query;
+    final covers =
+        q.view == CalendarView.week &&
+        q.owner == query.owner &&
+        q.staffId == query.staffId &&
+        !query.from.isBefore(q.from) &&
+        !query.from.isAfter(q.to);
+    if (covers && (best == null || r.fetchedAt.isAfter(best.fetchedAt))) best = r;
+  }
+  return best;
+}
+
 /// No automatic retry: a failure shows a Retry button.
 final calendarProvider = FutureProvider.autoDispose.family<CalendarResult, CalendarQuery>((ref, query) async {
   ref.watch(sessionEpochProvider);
@@ -104,7 +131,7 @@ final calendarProvider = FutureProvider.autoDispose.family<CalendarResult, Calen
         .fetch(from: query.from, to: query.to, view: query.view, staffId: query.staffId, timeZone: timeZone);
     return cache[query] = CalendarResult(query: query, data: data, fetchedAt: ref.read(clockProvider)());
   } on ApiError catch (e) {
-    final cached = e.isOffline ? cache[query] : null;
+    final cached = e.isOffline ? _cached(cache, query) : null;
     if (cached == null) rethrow;
     return CalendarResult(query: query, data: cached.data, fetchedAt: cached.fetchedAt, isStale: true);
   }

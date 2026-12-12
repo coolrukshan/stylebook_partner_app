@@ -8,9 +8,8 @@ import '../../data/models/calendar_models.dart';
 import '../calendar_labels.dart';
 import 'calendar_tile.dart';
 
-const _timeColumn = 72.0 + SbTokens.gap8;
-
-/// Phone list: one day, or a day header per date that has bookings.
+/// Phone list (a sliver, so the screen header scrolls with it): one day, or a header per date that
+/// has bookings or someone off.
 class AgendaList extends StatelessWidget {
   const AgendaList({
     super.key,
@@ -33,8 +32,7 @@ class AgendaList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final children = view == CalendarView.day ? _day(context) : _range(context);
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
+    return SliverPadding(
       padding: const EdgeInsets.fromLTRB(
         SbTokens.screenPadding,
         SbTokens.gap12,
@@ -42,7 +40,7 @@ class AgendaList extends StatelessWidget {
         // Room to scroll the last card clear of the New booking button.
         SbTokens.fab + SbTokens.gap32,
       ),
-      children: children,
+      sliver: SliverList.list(children: children),
     );
   }
 
@@ -76,19 +74,32 @@ class AgendaList extends StatelessWidget {
     final children = <Widget>[];
     for (var d = from; !d.isAfter(to); d = addDays(d, 1)) {
       final entries = agendaFor(data, d);
-      if (entries.isEmpty) continue;
+      final off = dayOffLines(l10n, data, d, filtered: filtered);
+      if (entries.isEmpty && off.isEmpty) continue;
       children.add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: SbTokens.gap8),
-          child: Text(dayText(d), style: context.text.titleMedium),
+          // One line per day, so a month of days off stays short.
+          child: Wrap(
+            spacing: SbTokens.gap8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(dayText(d), style: context.text.titleMedium),
+              if (off.isNotEmpty) Text(off.join(', '), style: context.text.bodySmall),
+            ],
+          ),
         ),
       );
       children.addAll([for (final e in entries) _AgendaRow(entry: e)]);
     }
-    if (children.isEmpty) {
-      return [SbEmptyState(title: l10n.calEmptyRange(dayText(from), dayText(to)), action: emptyAction)];
-    }
-    return children;
+    return [
+      if (!hasBookings(data, from, to))
+        Padding(
+          padding: const EdgeInsets.only(bottom: SbTokens.gap8),
+          child: SbEmptyState(title: l10n.calEmptyRange(dayText(from), dayText(to)), action: emptyAction),
+        ),
+      ...children,
+    ];
   }
 }
 
@@ -115,7 +126,7 @@ class _AgendaRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: _timeColumn,
+                  width: SbTokens.calendarTimeColumn,
                   child: Padding(
                     padding: const EdgeInsets.only(top: SbTokens.gap8),
                     child: time,

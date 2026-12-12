@@ -3,6 +3,7 @@ import 'package:sb_core/sb_core.dart';
 import 'package:sb_ui/sb_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../application/calendar_logic.dart';
 import '../data/models/calendar_models.dart';
 
 DateFormat _format(String pattern) {
@@ -47,3 +48,23 @@ String statusWord(AppLocalizations l10n, String wire) => switch (statusOf(wire))
 
 String bookingLine(AppLocalizations l10n, CalendarBooking b, String staffName) =>
     l10n.serviceLine(b.services.join(' + '), staffName, b.durationMinutes);
+
+/// What Week and List say about [date] besides its bookings: who is off, or that nobody works.
+/// [filtered] means one person is shown, so their name is left out.
+List<String> dayOffLines(AppLocalizations l10n, PartnerCalendar data, DateTime date, {required bool filtered}) {
+  final (:nobodyWorks, :off) = offOn(data, date);
+  if (nobodyWorks) return [filtered ? l10n.calNotWorking : l10n.calNoOneWorking];
+  return [
+    for (final o in off)
+      if (filtered)
+        offText(l10n, o.reason)
+      else if (o.reason == null)
+        l10n.calStaffOff(o.staffName)
+      else
+        l10n.calStaffOffReason(o.staffName, o.reason!),
+  ];
+}
+
+/// `Off · Annual leave`, or `Not working` without a reason.
+String offText(AppLocalizations l10n, String? reason) =>
+    reason == null ? l10n.calNotWorking : l10n.calOffReason(reason);

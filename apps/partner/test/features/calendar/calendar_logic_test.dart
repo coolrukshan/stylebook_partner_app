@@ -116,6 +116,19 @@ void main() {
     expect(hourBounds(const []), (start: 9, end: 18));
   });
 
+  test('hour bounds leave room for the shortest card at closing time', () {
+    CalendarDay day(String start, String end) => calendarOf([
+      calStaff('st-1', 'Kasun', [
+        calDay(
+          bookings: [calBooking(start: start, end: end)],
+        ),
+      ]),
+    ]).schedules.first.days.first;
+    expect(hourBounds([day('17:50', '18:00')], minMinutes: 28), (start: 9, end: 19));
+    expect(hourBounds([day('17:30', '18:00')], minMinutes: 28), (start: 9, end: 18));
+    expect(hourBounds([day('23:50', '23:59')], minMinutes: 28), (start: 9, end: 25));
+  });
+
   test('the repository sends from, to, view and staff', () async {
     final adapter = _Adapter();
     final dio = Dio(BaseOptions(baseUrl: 'http://x'))..httpClientAdapter = adapter;
