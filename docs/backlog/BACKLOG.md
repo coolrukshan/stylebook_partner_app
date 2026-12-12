@@ -14,25 +14,28 @@
 | P-02d | Today: tablet layout, offline cache banner, goldens 390/1280, ARB | M | 1 | done (merged to dev) | feature/p02-today | None | pm |
 | P-02e | Today: specialist "My bookings" + All staff / Me switch (behind `staffId != null`) | M | 1 | blocked | feature/p02-today | Partly built; Backend Gap A (`staff_id`, `member_type` in `PartnerUserOut`) | dev |
 | P-03 | Calendar (Day/week/list, staff columns) | M | 1 | done (reviewed, merged into dev 2026-12-13); live backend untested | feature/p03-calendar | Own-column default needs `staff_id` (Gap A) | dev |
-| P-04 | Booking detail (Side panel / bottom sheet) | M | 1 | todo | feature/p04-booking-detail | P-02 | dev |
-| P-05 | Move / no-show / message | M | 1 | todo | feature/p05-move-noshow-message | P-04 | dev |
-| P-06 | New booking (Walk-in/client modal/sheet) | M | 1 | todo | feature/p06-new-booking | P-03 | dev |
-| P-09 | Staff list (Today's status) | M | 2 | todo | feature/p09-staff | P-01 | dev |
-| P-10 | Add staff | M | 2 | todo | feature/p10-add-staff | P-09 | dev |
-| P-11 | Staff detail (Hours, breaks, services) | M | 2 | todo | feature/p11-staff-detail | P-09 | dev |
-| P-12 | Leave requests (Approve/decline) | M | 2 | todo | feature/p12-leave-requests | P-09 | dev |
-| P-08 | Services and prices | M | 2 | todo | feature/p08-services-and-prices | P-01 | dev |
-| P-21 | Settings (Booking rules, hours, holidays) | M | 2 | todo | feature/p21-settings | P-01 | dev |
-| P-13 | Gallery (Grid, specialist filter, upload) | M | 3 | todo | feature/p13-gallery | P-01 | dev |
-| P-14 | Photo detail (Tags, salon visibility, delete) | M | 3 | todo | feature/p14-photo-detail | P-13 | dev |
-| P-15 | Orders (Fulfillment pipeline, pickup code) | M | 3 | todo | feature/p15-orders | P-01 | dev |
-| P-16 | Inventory (Stock table, alerts, adjustments) | M | 3 | todo | feature/p16-inventory | P-01 | dev |
-| P-17 | Earnings (Gross/fee/commission/net, chart) | M | 4 | todo | feature/p17-earnings | P-01 | dev |
-| P-18 | Reviews (Rating, reply with AI draft) | M | 4 | todo | feature/p18-reviews | P-01 | dev |
-| P-07 | Clients (Record, spend, visits, notes) | S | 4 | todo | feature/p07-clients | P-01 | dev |
-| P-19 | AI Studio (Post builder, captions) | S | 5 | todo | feature/p19-ai-studio | P-01 | dev |
-| P-20 | Clients due back (Nudge list) | S | 5 | todo | feature/p20-clients-due-back | P-07 | dev |
-| P-22 | More (Phone navigation hub) | M | 1 | todo | feature/p22-more-phone | P-01 | dev |
+| SMOKE | Smoke test P-01 to P-03 against a live backend; check staff access to the booking GET and the action values | M | 1 | todo | None (run on dev) | Needs the backend running and an owner test account | dev |
+| P-01f | P-01 follow-ups: check which of note 10 (P-01e) and the P-01d row remain open, then fix | S | 1 | todo | feature/p01-follow-ups | None | dev |
+| P-02f | P-02 follow-ups from note 19: first-review minor findings, Check in button (in P-04) | S | 1 | todo | feature/p02-follow-ups | Payment method, reschedule and salon area await the API | dev |
+| P-04 | Booking detail (Side panel / bottom sheet) | M | 1 | spec | feature/p04-booking-detail | No partner GET for a booking (client route `/v1/bookings/{id}`, staff access unverified); action values and decline reason body undocumented (Gap 1); `staff_id` for specialist behaviour (Gap A). Plan stale | dev |
+| P-05 | Move / no-show / message | M | 1 | spec | feature/p05-move-noshow-message | P-04; no partner reschedule endpoint, so Move is blocked | dev |
+| P-06 | New booking (Walk-in/client modal/sheet) | M | 1 | spec | feature/p06-new-booking | No endpoint for which staff do a service (spec G1). Plan stale: uses deleted `Phone.toE164`; differs from spec on specialists creating bookings | dev |
+| P-09 | Staff list (Today's status) | M | 2 | spec | feature/p09-staff | P-01 | dev |
+| P-10 | Add staff | M | 2 | spec | feature/p10-add-staff | P-09 | dev |
+| P-11 | Staff detail (Hours, breaks, services) | M | 2 | spec | feature/p11-staff-detail | P-09 | dev |
+| P-12 | Leave requests (Approve/decline) | M | 2 | spec | feature/p12-leave-requests | P-09 | dev |
+| P-08 | Services and prices | M | 2 | spec | feature/p08-services-and-prices | P-01 | dev |
+| P-21 | Settings (Booking rules, hours, holidays) | M | 2 | spec | feature/p21-settings | P-01 | dev |
+| P-13 | Gallery (Grid, specialist filter, upload) | M | 3 | spec | feature/p13-gallery | P-01 | dev |
+| P-14 | Photo detail (Tags, salon visibility, delete) | M | 3 | spec | feature/p14-photo-detail | P-13 | dev |
+| P-15 | Orders (Fulfillment pipeline, pickup code) | M | 3 | spec | feature/p15-orders | P-01 | dev |
+| P-16 | Inventory (Stock table, alerts, adjustments) | M | 3 | spec | feature/p16-inventory | P-01 | dev |
+| P-17 | Earnings (Gross/fee/commission/net, chart) | M | 4 | spec | feature/p17-earnings | P-01 | dev |
+| P-18 | Reviews (Rating, reply with AI draft) | M | 4 | spec | feature/p18-reviews | P-01 | dev |
+| P-07 | Clients (Record, spend, visits, notes) | S | 4 | spec | feature/p07-clients | P-01 | dev |
+| P-19 | AI Studio (Post builder, captions) | S | 5 | spec | feature/p19-ai-studio | P-01 | dev |
+| P-20 | Clients due back (Nudge list) | S | 5 | spec | feature/p20-clients-due-back | P-07 | dev |
+| P-22 | More (Phone navigation hub) | M | 1 | spec | feature/p22-more-phone | P-01 | dev |
 
 ---
 
@@ -46,7 +49,7 @@
 3. **Gap 3 (Salon Context):** Using `/v1/partner/settings` to bootstrap salon ID, name, and timezone.
 4. **Idempotency Header:** Not documented in openapi.json. Client will add standard `Idempotency-Key` (UUIDv4) on mutation calls.
 6. **Plans vs specs (from P-01c):** `docs/_plans/P-02`, `P-03`, `P-04` still say specialists have no Accept/Decline, P-02 has no All staff / Me switch or "My bookings" title, P-03 defaults to Everyone and has no phone Week/List switch. Plans must be updated before dev starts those items.
-7. **New API gaps:** (a) own `staff_id` + salon role is a HARD blocker for P-02/03/04 (Gap 2); (b) `/v1/partner/today` `staff_id` filter semantics (does it filter `needs_action`?); (c) can a specialist call `POST /v1/partner/bookings/{id}/{action}` (accept/decline)? Specs handle 403; (d) phone Week/List layout has no design, needs UX input.
+7. **New API gaps:** (a) own `staff_id` + salon role is a HARD blocker for specialist behaviour only in P-02/03/04; owners and managers are unaffected (Gap 2); (b) `/v1/partner/today` `staff_id` filter semantics (does it filter `needs_action`?); (c) can a specialist call `POST /v1/partner/bookings/{id}/{action}` (accept/decline)? Specs handle 403; (d) phone Week/List layout has no design, needs UX input.
 5. **Token Refresh Rotation:** Refresh response issues both new access and refresh tokens; `TokenStorage` persists both.
 8. **P-01 dev report (2026-11-21):** built per Rev 3; commits 65ba6fd, c914199, dba649a, fdf406f. Deviations: shows `phone_masked` from the OTP send response (spec) although the plan said none; "Forgot password?" is a muted line (plan) not a sheet (spec); Cancel on Verify only fails the parked call until the limited-route list (Gap E) exists; time zone fixed to `Asia/Colombo` (Gap C). Not done: offline-disabled buttons, OTP wrong-code shake, backspace focus, push registration. Minor: a few formatting-only diffs; leftover border/alpha literals in `sb_ui`; `/v1/partner/auth/password/change` has no security scheme in openapi though spec says Bearer.
 9. **Open backend asks:** A `staff_id`+`member_type` in `PartnerUserOut` (blocks P-02/03/04); B tier after refresh; C salon time zone for staff; D manager vs specialist; E limited-session endpoint list; 409 no-phone needs a `code`.
@@ -61,3 +64,4 @@
 18. **P-02 re-review fixes (2026-12-12):** all seven fixed; analyze clean, 361 tests pass. Before merge: check Today with real fonts against the `mobile/` PNGs.
 19. **P-02a-d merged to `dev` (2026-12-12):** analyze clean, 365 tests pass, checked with sample data in Chrome (not against a live backend). Owner decision: web/tablet section title is "Needs your OK", as on phone. Follow-ups: minor findings from the first review (incl. expiry shown on every request, polling while hidden, untranslated errors); Check in button (P-04?); payment method, reschedule and salon area await the API; P-02e awaits Gap A.
 20. **P-03 built (2026-12-12):** Day/Week/List on phone and web on `feature/p03-calendar`, with 390/1280 goldens; analyze clean. Checked with real fonts and sample data in Chrome against the `mobile/` PNGs (fixed a cut-off view switch label and short booking cards). Not checked: a live backend. Assumptions to confirm: time format of `start_time`/`end_time` (both zoned and local accepted); declined, expired and cancelled are hidden; list view covers 31 days. Waiting on the API or later screens: `staff_id` (own column, specialist view), live events (60 s polling only), booking detail (P-04), new booking (P-06), split/group/home-visit markers (US-P-12), drag to move (P-05). Offline cache is in memory only.
+21. **Next item (2026-12-13, pm recommendation):** run the live smoke test, then P-04, then P-05. If staff cannot fetch a booking through `GET /v1/bookings/{id}`, do P-06 while waiting for a partner endpoint. Open decisions: that fallback; whether specialists get Accept/Decline on their own bookings (spec says yes, enabled once `staff_id` exists). The P-04 and P-06 plans must be refreshed before dev starts them.
