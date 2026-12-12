@@ -153,6 +153,9 @@ class SbTokens extends ThemeExtension<SbTokens> {
   static const iconSmall = 20.0;
   static const otpBoxWidth = 46.0;
   static const dateColumnWidth = 88.0;
+  static const fab = 56.0;
+  static const calendarHourHeight = 96.0;
+  static const calendarColumnMinWidth = 160.0;
   static const strokeThin = 2.0;
   static const strokeHairline = 1.0;
   static const strokeFocus = 1.5;

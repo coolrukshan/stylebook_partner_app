@@ -12,6 +12,13 @@
 >    - Refactor while keeping all tests passing (Refactor).
 >    - Verify with `flutter test` and `flutter analyze` before marking complete.
 
+## Rev 2 (2026-12-12): as built. Overrides anything below that differs.
+- Default view follows the spec: Day, today, own column when the account has a `staff_id`, else Everyone. A specialist without a `staff_id` gets the "not available yet" state and no call is made.
+- Phone has a Day / Week / List switch (`SbSegmentedControl`); Week and List are grouped agenda lists.
+- One `FutureProvider.family` per request (`calendarProvider`), no controller class. Hand-written models, in-memory offline cache.
+- Custom day grid and Flutter `DataTable`; no new packages. New in `sb_ui`: `SbWeekStrip`, `SbBookingTile`, `SbFab`.
+- Booking tap and New booking show "Coming soon" until P-04 and P-06.
+
 ## 1. Summary and dependencies
 Phone: week day-strip, staff chips, agenda list for the selected day, FAB. Web/tablet: Day view (column per specialist, time grid, now line), Week view, List view, date navigation. Tapping a booking opens P-04; FAB / "+ New booking" opens P-06.
 Depends on: P-01 (session, role, `SbFormat`, interceptors), P-02 (shell, `SbSkeleton`, `SbEmptyState`, `SbErrorBanner`, `SbSecondaryButton`, `SbAvatar`, `showSbSheet`, partner status labels). Consumed by: P-04 (opened with a `CalendarBookingOut` summary), P-05 (drag-to-move later), P-06 (prefill date/time/staff).

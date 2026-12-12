@@ -66,11 +66,15 @@ class SbSegmentedControl extends StatelessWidget {
     required this.index,
     required this.onChanged,
     this.semanticLabel,
+    this.shrinkWrap = false,
   });
   final List<String> labels;
   final int index;
   final ValueChanged<int> onChanged;
   final String? semanticLabel;
+
+  /// Each segment only as wide as its label, instead of sharing the width.
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -95,16 +99,20 @@ class SbSegmentedControl extends StatelessWidget {
                   child: Container(
                     constraints: const BoxConstraints(minHeight: SbTokens.minTouch, minWidth: SbTokens.minTouch),
                     padding: const EdgeInsets.symmetric(horizontal: SbTokens.gap12),
-                    alignment: Alignment.center,
+                    alignment: shrinkWrap ? null : Alignment.center,
                     decoration: BoxDecoration(
                       color: i == index ? SbColors.ink : Colors.transparent,
                       borderRadius: BorderRadius.circular(SbTokens.rChip),
                     ),
-                    child: Text(
-                      labels[i],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.labelMedium!.copyWith(color: i == index ? Colors.white : SbColors.text2),
+                    child: Center(
+                      widthFactor: shrinkWrap ? 1 : null,
+                      heightFactor: 1,
+                      child: Text(
+                        labels[i],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.labelMedium!.copyWith(color: i == index ? Colors.white : SbColors.text2),
+                      ),
                     ),
                   ),
                 ),

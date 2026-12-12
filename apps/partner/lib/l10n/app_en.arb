@@ -226,5 +226,72 @@
         "type": "String"
       }
     }
-  }
+  },
+  "calViewDay": "Day",
+  "calViewWeek": "Week",
+  "calViewList": "List",
+  "calViewSemantics": "Calendar view",
+  "calEveryone": "Everyone",
+  "calPrevious": "Previous",
+  "calNext": "Next",
+  "calPickDate": "Pick date",
+  "calEmptyDay": "No bookings on {date}",
+  "@calEmptyDay": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calEmptyRange": "No bookings from {from} to {to}",
+  "@calEmptyRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "calOffReason": "Off · {reason}",
+  "@calOffReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "calNotWorking": "Not working",
+  "calStaffOff": "{name} is off",
+  "@calStaffOff": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "calBreak": "Break",
+  "calShowing": "Showing {date}",
+  "@calShowing": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calColTime": "Time",
+  "calColClient": "Client",
+  "calColService": "Service",
+  "calColStaff": "Staff",
+  "calColStatus": "Status",
+  "calStatusRequested": "Requested",
+  "calStatusConfirmed": "Confirmed",
+  "calStatusCheckedIn": "Checked in",
+  "calStatusInService": "In service",
+  "calStatusCompleted": "Completed",
+  "calStatusDeclined": "Declined",
+  "calStatusExpired": "Expired",
+  "calStatusCancelled": "Cancelled",
+  "calStatusNoShow": "No-show"
 }
