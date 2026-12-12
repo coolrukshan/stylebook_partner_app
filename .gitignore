@@ -2,6 +2,7 @@
 build/
 .flutter-plugins*
 .idea/
+.vscode/
 .DS_Store
 *.iml
 .claude/settings.local.json

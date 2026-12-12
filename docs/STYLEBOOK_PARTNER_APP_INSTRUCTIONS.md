@@ -166,7 +166,7 @@ Format: **As a** role, **I want** …, **so that** …. Roles: **Owner** (everyt
 
 ## 5. Rules for building
 
-- **Git & Branching Preconditions**: Before starting any new development or task, verify `git status`. If uncommitted changes are present, ask the user to commit and push them before proceeding. Always create and switch to a dedicated feature branch (e.g. `feature/<name>`) from `main` before authoring code.
+- **Git & Branching Preconditions**: Before starting any new development or task, verify `git status`. If uncommitted changes are present, ask the user to commit and push them before proceeding. Always create and switch to a dedicated feature branch (e.g. `feature/<name>`) from `dev` before authoring code.
 - **Design**: follow `STYLEBOOK_FLUTTER_STYLE_GUIDE.md`. Actions are black pills (white pills on dark surfaces); orange is for accents only (links, focus, active menu text, highlighted stat); use `sb_ui` components and `context.sb` tokens, never hard-coded colours, sizes or shadows. The Partner and Client apps share the same theme.
 - Web/tablet uses the cream sidebar with a white lifted active item; phone uses the floating black nav with labels (Today, Calendar, Staff, Gallery, More).
 - Today is the home screen on every device. Requests needing action always sit at the top with a count.
