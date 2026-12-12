@@ -42,12 +42,21 @@ final nowProvider = NotifierProvider<NowNotifier, DateTime>(NowNotifier.new);
 final uuidProvider = Provider<Uuid>((ref) => const Uuid());
 
 class TodayState {
-  const TodayState({required this.data, required this.fetchedAt, this.isStale = false, this.refreshError});
+  const TodayState({
+    required this.data,
+    required this.fetchedAt,
+    required this.scopeKey,
+    this.isStale = false,
+    this.refreshError,
+  });
+
+  /// Salon and staff filter [data] was loaded for.
+  final String scopeKey;
 
   final PartnerToday data;
   final DateTime fetchedAt;
 
-  /// True when [data] came from the offline cache.
+  /// True when [data] could not be reloaded because the device is offline.
   final bool isStale;
 
   /// Set when a refresh failed and the previous data is kept.
@@ -56,6 +65,7 @@ class TodayState {
   TodayState copyWith({PartnerToday? data, bool? isStale, Object? refreshError, bool clearError = false}) => TodayState(
     data: data ?? this.data,
     fetchedAt: fetchedAt,
+    scopeKey: scopeKey,
     isStale: isStale ?? this.isStale,
     refreshError: clearError ? null : (refreshError ?? this.refreshError),
   );
@@ -69,6 +79,9 @@ class TodayController extends AsyncNotifier<TodayState> {
   /// A fetch that started under an older number is dropped.
   var _generation = 0;
 
+  /// The most recently started fetch, for a load that was overtaken while in flight.
+  Future<TodayState>? _latest;
+
   /// The data on screen. Null while loading or failed, even though Riverpod still holds the
   /// previous value then: it may belong to another scope or session.
   TodayState? get _current => switch (state) {
@@ -77,13 +90,26 @@ class TodayController extends AsyncNotifier<TodayState> {
   };
 
   @override
-  Future<TodayState> build() async {
+  Future<TodayState> build() {
     final generation = ++_generation;
     ref.watch(sessionEpochProvider);
     final user = ref.watch(currentUserProvider);
     final scope = ref.watch(todayScopeProvider);
     if (user == null) throw const ApiError(message: 'Not signed in', code: 'UNAUTHENTICATED');
-    return _fetch(user, todayStaffIdFor(user, scope), generation);
+    final own = _latest = _fetch(user, todayStaffIdFor(user, scope), generation);
+    return _settle(own, generation);
+  }
+
+  /// Riverpod applies whatever `build` returns, even after something newer reached the screen.
+  /// So an overtaken load yields the newer data, or waits for the newest fetch.
+  Future<TodayState> _settle(Future<TodayState> own, int generation) async {
+    try {
+      final result = await own;
+      if (generation == _generation) return result;
+    } catch (_) {
+      if (generation == _generation) rethrow;
+    }
+    return _current ?? await _settle(_latest!, _generation);
   }
 
   Future<TodayState> _fetch(SessionUser user, String? staffId, int generation) async {
@@ -93,28 +119,33 @@ class TodayController extends AsyncNotifier<TodayState> {
       final data = await ref.read(todayRepositoryProvider).fetch(staffId: staffId);
       final at = ref.read(clockProvider)();
       if (generation == _generation) cache.write(key, data, at);
-      return TodayState(data: data, fetchedAt: at);
+      return TodayState(data: data, fetchedAt: at, scopeKey: key);
     } on ApiError catch (e) {
       final cached = e.isOffline ? cache.read(key) : null;
-      if (cached != null) return TodayState(data: cached.data, fetchedAt: cached.fetchedAt, isStale: true);
+      if (cached != null) {
+        return TodayState(data: cached.data, fetchedAt: cached.fetchedAt, scopeKey: key, isStale: true);
+      }
       rethrow;
     }
   }
 
   /// Refetch. Keeps what is on screen when it fails (banner with Retry instead of a blank page).
-  Future<void> refresh() async {
+  /// Only a [userRetry] swaps the error view for the skeleton; polls and resume stay quiet.
+  Future<void> refresh({bool userRetry = false}) async {
     final user = ref.read(currentUserProvider);
     if (user == null) return;
     final previous = _current;
     final generation = ++_generation;
     final staffId = todayStaffIdFor(user, ref.read(todayScopeProvider));
-    if (previous == null) {
+    if (previous == null && userRetry) {
       state = const AsyncLoading<TodayState>();
     }
     try {
-      final next = await _fetch(user, staffId, generation);
+      final next = await (_latest = _fetch(user, staffId, generation));
       if (generation != _generation) return;
-      state = AsyncData(next);
+      // Offline: what is on screen is at least as new as the cache, as long as it is this scope's.
+      final keep = next.isStale && previous?.scopeKey == next.scopeKey;
+      state = AsyncData(keep ? previous!.copyWith(isStale: true, clearError: true) : next);
     } catch (e, st) {
       if (generation != _generation) return;
       state = previous == null ? AsyncError<TodayState>(e, st) : AsyncData(previous.copyWith(refreshError: e));
@@ -122,47 +153,48 @@ class TodayController extends AsyncNotifier<TodayState> {
   }
 
   /// Drops a request card locally (after accept / decline / 404 / 409).
-  void removeNeedsAction(String bookingId) {
-    final s = _current;
-    if (s == null) return;
-    _generation++;
-    state = AsyncData(
-      s.copyWith(
-        data: s.data.copyWith(
-          needsAction: [
-            for (final n in s.data.needsAction)
-              if (n.bookingId != bookingId) n,
-          ],
-        ),
-      ),
-    );
-  }
+  void removeNeedsAction(String bookingId) => _applyLocal(
+    (data) => data.copyWith(
+      needsAction: [
+        for (final n in data.needsAction)
+          if (n.bookingId != bookingId) n,
+      ],
+    ),
+  );
 
   /// Applies the status returned by an in-chair action, then the caller refetches.
-  void applyStatus(String bookingId, String status) {
+  void applyStatus(String bookingId, String status) => _applyLocal(
+    (data) => data.copyWith(
+      inChair: [
+        for (final c in data.inChair)
+          if (c.bookingId != bookingId)
+            c
+          else if (status != 'completed')
+            InChairItem(
+              bookingId: c.bookingId,
+              clientName: c.clientName,
+              services: c.services,
+              startTimeUtc: c.startTimeUtc,
+              endTimeUtc: c.endTimeUtc,
+              totalCents: c.totalCents,
+              status: status,
+              staffId: c.staffId,
+              staffName: c.staffName,
+              elapsedMinutes: c.elapsedMinutes,
+              remainingMinutes: c.remainingMinutes,
+            ),
+      ],
+    ),
+  );
+
+  /// A change the API confirmed. It goes into the cache too (every scope), so an offline
+  /// reload cannot bring the old state back.
+  void _applyLocal(PartnerToday Function(PartnerToday data) change) {
+    ref.read(todayCacheProvider).updateAll(change);
     final s = _current;
     if (s == null) return;
     _generation++;
-    final chair = <InChairItem>[
-      for (final c in s.data.inChair)
-        if (c.bookingId != bookingId)
-          c
-        else if (status != 'completed')
-          InChairItem(
-            bookingId: c.bookingId,
-            clientName: c.clientName,
-            services: c.services,
-            startTimeUtc: c.startTimeUtc,
-            endTimeUtc: c.endTimeUtc,
-            totalCents: c.totalCents,
-            status: status,
-            staffId: c.staffId,
-            staffName: c.staffName,
-            elapsedMinutes: c.elapsedMinutes,
-            remainingMinutes: c.remainingMinutes,
-          ),
-    ];
-    state = AsyncData(s.copyWith(data: s.data.copyWith(inChair: chair)));
+    state = AsyncData(s.copyWith(data: change(s.data)));
   }
 }
 

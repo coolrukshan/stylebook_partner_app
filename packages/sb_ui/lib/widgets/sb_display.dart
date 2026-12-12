@@ -184,11 +184,13 @@ class SbDividedCard extends StatelessWidget {
   final List<Widget> children;
   final int? highlightIndex;
 
+  static const _corner = Radius.circular(SbTokens.rCard - SbTokens.strokeHairline);
+
   @override
   Widget build(BuildContext context) => SbCard(
     padding: const EdgeInsets.all(SbTokens.strokeHairline), // keeps the card border visible
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(SbTokens.rCard - SbTokens.strokeHairline),
+      borderRadius: const BorderRadius.all(_corner),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -198,6 +200,11 @@ class SbDividedCard extends StatelessWidget {
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
                 border: i == highlightIndex ? Border.all(color: SbColors.amberBorder) : null,
+                // Outer rows follow the card's corners, or the clip cuts the border off there.
+                borderRadius: BorderRadius.vertical(
+                  top: i == 0 ? _corner : Radius.zero,
+                  bottom: i == children.length - 1 ? _corner : Radius.zero,
+                ),
               ),
               child: ColoredBox(
                 color: i == highlightIndex ? SbColors.amberSurface : Colors.transparent,

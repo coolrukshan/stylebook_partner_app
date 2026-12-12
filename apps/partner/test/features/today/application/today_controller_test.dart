@@ -369,6 +369,233 @@ void main() {
       expect(c.read(todayControllerProvider).hasError, isTrue);
     });
   });
+
+  group('a superseded load never overwrites newer results', () {
+    const boom = ApiError(message: 'boom', status: 500, isServer: true);
+    PartnerToday named(String client) => PartnerToday.fromJson(todayJson(needs: [needsJson(client: client)]));
+
+    /// The first load is still pending. [seen] records every client name that reached the screen.
+    (ProviderContainer, _ManualTodayRepository, List<String>) start({FakeBookingActionsRepository? actions}) {
+      final repo = _ManualTodayRepository();
+      final c = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWithValue(user(Role.owner, staffId: 'st-me')),
+          ...todayTestOverrides(today: repo, actions: actions),
+        ],
+      );
+      addTearDown(c.dispose);
+      final seen = <String>[];
+      c.listen(todayControllerProvider, (_, next) {
+        if (next case AsyncData(:final value)) seen.addAll(value.data.needsAction.map((n) => n.clientName));
+      }, fireImmediately: true);
+      return (c, repo, seen);
+    }
+
+    AsyncValue<TodayState> now(ProviderContainer c) => c.read(todayControllerProvider);
+    String client(ProviderContainer c) => now(c).requireValue.data.needsAction.single.clientName;
+    Future<void> poll(ProviderContainer c) => c.read(todayControllerProvider.notifier).refresh();
+
+    test('poll during the first load finishes first', () async {
+      final (c, repo, seen) = start();
+      final newer = poll(c);
+      repo.pending[1].complete(named('Newer'));
+      await newer;
+      repo.pending[0].complete(named('Older'));
+      await pumpEventQueue();
+      expect(client(c), 'Newer');
+      expect(seen, isNot(contains('Older')));
+    });
+
+    test('poll during the first load finishes last', () async {
+      final (c, repo, seen) = start();
+      final newer = poll(c);
+      repo.pending[0].complete(named('Older'));
+      await pumpEventQueue();
+      repo.pending[1].complete(named('Newer'));
+      await newer;
+      await pumpEventQueue();
+      expect(client(c), 'Newer');
+      expect(seen, isNot(contains('Older')));
+    });
+
+    test('the old load failing after the newer one succeeded keeps the data', () async {
+      final (c, repo, _) = start();
+      final newer = poll(c);
+      repo.pending[1].complete(named('Newer'));
+      await newer;
+      repo.pending[0].completeError(boom);
+      await pumpEventQueue();
+      expect(now(c).hasError, isFalse);
+      expect(client(c), 'Newer');
+    });
+
+    test('the old load failing before the newer one succeeds is not shown', () async {
+      final (c, repo, _) = start();
+      final newer = poll(c);
+      repo.pending[0].completeError(boom);
+      await pumpEventQueue();
+      expect(now(c).hasError, isFalse);
+      repo.pending[1].complete(named('Newer'));
+      await newer;
+      await pumpEventQueue();
+      expect(client(c), 'Newer');
+    });
+
+    test('a second poll started while the load waits for the first one wins', () async {
+      final (c, repo, seen) = start();
+      final first = poll(c);
+      repo.pending[0].complete(named('Load'));
+      await pumpEventQueue();
+      final second = poll(c);
+      repo.pending[1].complete(named('First poll'));
+      await first;
+      await pumpEventQueue();
+      repo.pending[2].complete(named('Second poll'));
+      await second;
+      await pumpEventQueue();
+      expect(client(c), 'Second poll');
+      expect(seen.toSet(), {'Second poll'});
+    });
+
+    for (final loadFirst in [true, false]) {
+      test(
+        'Accept then a scope switch: the card stays gone (${loadFirst ? 'load' : 'refetch'} finishes first)',
+        () async {
+          final gate = Completer<void>();
+          final actions = FakeBookingActionsRepository()..gate = gate.future;
+          final (c, repo, _) = start(actions: actions);
+          repo.pending[0].complete(named('Sarah'));
+          await load(c);
+          final accept = c.read(requestCardControllerProvider('b-1').notifier).accept();
+          c.read(todayScopeProvider.notifier).select(TodayScope.me);
+          await pumpEventQueue(); // the new scope's load starts before the accept is answered
+          gate.complete();
+          await pumpEventQueue();
+          expect(repo.pending, hasLength(3));
+          final before = named('Sarah'); // fetched before the accept
+          final after = PartnerToday.fromJson(todayJson(needs: []));
+          if (loadFirst) {
+            repo.pending[1].complete(before);
+            await pumpEventQueue();
+            repo.pending[2].complete(after);
+          } else {
+            repo.pending[2].complete(after);
+            await pumpEventQueue();
+            repo.pending[1].complete(before);
+          }
+          await accept;
+          await pumpEventQueue();
+          expect(now(c).requireValue.data.needsAction, isEmpty);
+        },
+      );
+    }
+  });
+
+  group('offline after a change', () {
+    PartnerToday withCard() => PartnerToday.fromJson(todayJson(chair: [chairJson(status: 'checked_in')]));
+    final offline = ApiError.offline();
+
+    Future<(ProviderContainer, FakeTodayRepository)> setup(List<Object> results) async {
+      final repo = FakeTodayRepository(results);
+      final c = make(
+        user(Role.owner, staffId: 'st-me'),
+        today: repo,
+        actions: FakeBookingActionsRepository()..status = 'in_service',
+      );
+      c.listen(todayControllerProvider, (_, _) {});
+      await load(c);
+      return (c, repo);
+    }
+
+    TodayState current(ProviderContainer c) => c.read(todayControllerProvider).requireValue;
+
+    Future<void> switchTo(ProviderContainer c, TodayScope scope) async {
+      c.read(todayScopeProvider.notifier).select(scope);
+      try {
+        await load(c);
+      } on ApiError {
+        // offline without a cache for that scope
+      }
+    }
+
+    test('the accepted card does not come back from the cache; the data is marked stale', () async {
+      final (c, _) = await setup([withCard(), offline]);
+      await c.read(requestCardControllerProvider('b-1').notifier).accept();
+      expect(current(c).data.needsAction, isEmpty);
+      expect(current(c).isStale, isTrue);
+    });
+
+    test('the new status is kept too', () async {
+      final (c, _) = await setup([withCard(), offline]);
+      await c.read(requestCardControllerProvider('c-1').notifier).advance(BookingAction.start);
+      expect(current(c).data.inChair.single.status, 'in_service');
+      expect(current(c).isStale, isTrue);
+    });
+
+    test('a later rebuild from the cache does not restore the card or the old status', () async {
+      final (c, _) = await setup([withCard(), offline]);
+      await c.read(requestCardControllerProvider('b-1').notifier).accept();
+      await c.read(requestCardControllerProvider('c-1').notifier).advance(BookingAction.start);
+      await switchTo(c, TodayScope.me);
+      await switchTo(c, TodayScope.allStaff);
+      expect(current(c).isStale, isTrue);
+      expect(current(c).data.needsAction, isEmpty);
+      expect(current(c).data.inChair.single.status, 'in_service');
+    });
+
+    test('accepting in one scope also drops the card from the other scope cache', () async {
+      final (c, _) = await setup([withCard(), withCard(), PartnerToday.fromJson(todayJson(needs: [])), offline]);
+      await switchTo(c, TodayScope.me);
+      await c.read(requestCardControllerProvider('b-1').notifier).accept(); // refetch is call 3
+      await switchTo(c, TodayScope.allStaff);
+      expect(current(c).isStale, isTrue);
+      expect(current(c).data.needsAction, isEmpty);
+    });
+
+    // Behaviour check only: the rebuild also drops this refresh, so it passes without the
+    // `scopeKey` comparison in `refresh()`, which stays as a second line of defence.
+    test('a refresh right after a scope switch never keeps the other scope data', () async {
+      PartnerToday named(String client) => PartnerToday.fromJson(todayJson(needs: [needsJson(client: client)]));
+      final (c, _) = await setup([named('Mine'), named('Everyone'), offline]);
+      // All staff first returns "Mine"; the scope on screen (Me) holds "Everyone".
+      await switchTo(c, TodayScope.me);
+      final seenUnderAll = <String>[];
+      c.listen(todayControllerProvider, (_, next) {
+        if (next case AsyncData(:final value) when c.read(todayScopeProvider) == TodayScope.allStaff) {
+          seenUnderAll.add(value.data.needsAction.single.clientName);
+        }
+      });
+      c.read(todayScopeProvider.notifier).select(TodayScope.allStaff);
+      await c.read(todayControllerProvider.notifier).refresh();
+      await pumpEventQueue();
+      expect(seenUnderAll, isNot(contains('Everyone')));
+    });
+
+    test('an older fetch that finishes last does not end up in the cache', () async {
+      final repo = _ManualTodayRepository();
+      final d = ProviderContainer(
+        overrides: [
+          currentUserProvider.overrideWithValue(user(Role.owner)),
+          ...todayTestOverrides(today: repo),
+        ],
+      );
+      addTearDown(d.dispose);
+      d.listen(todayControllerProvider, (_, _) {});
+      PartnerToday named(String client) => PartnerToday.fromJson(todayJson(needs: [needsJson(client: client)]));
+      repo.pending[0].complete(named('First'));
+      await load(d);
+      final older = d.read(todayControllerProvider.notifier).refresh();
+      final newer = d.read(todayControllerProvider.notifier).refresh();
+      repo.pending[2].complete(named('Newer'));
+      await newer;
+      repo.pending[1].complete(named('Older'));
+      await older;
+      d.read(sessionEpochProvider.notifier).increment(); // rebuild, now offline
+      final rebuilt = load(d);
+      repo.pending[3].completeError(offline);
+      expect((await rebuilt).data.needsAction.single.clientName, 'Newer');
+    });
+  });
 }
 
 class _ManualTodayRepository implements TodayRepository {

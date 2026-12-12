@@ -93,7 +93,7 @@ class _Failed extends ConsumerWidget {
         SbErrorBanner(
           message: errorText(l10n, error),
           retryLabel: l10n.retry,
-          onRetry: () => ref.read(todayControllerProvider.notifier).refresh(),
+          onRetry: () => ref.read(todayControllerProvider.notifier).refresh(userRetry: true),
         ),
       ],
     );
@@ -226,7 +226,9 @@ class _Loaded extends ConsumerWidget {
           ),
           const SizedBox(height: SbTokens.gap16),
           StatRow(data: data, needsCount: needs.length, wide: wide),
-          if (isEmpty) ...[const SizedBox(height: SbTokens.gap16), emptyState] else body,
+          // Phone sections bring their own top spacing; the wide columns need it here.
+          if (wide || isEmpty) const SizedBox(height: SbTokens.gap16),
+          isEmpty ? emptyState : body,
         ],
       ),
     );

@@ -13,6 +13,8 @@ import 'package:stylebook_partner/features/today/application/realtime_provider.d
 import 'package:stylebook_partner/features/today/application/today_controller.dart';
 import 'package:stylebook_partner/features/today/data/models/today_models.dart';
 import 'package:stylebook_partner/features/today/presentation/today_screen.dart';
+import 'package:stylebook_partner/features/today/presentation/widgets/stat_row.dart';
+import 'package:stylebook_partner/features/today/presentation/widgets/tablet_right_column.dart';
 import 'package:stylebook_partner/l10n/app_localizations.dart';
 
 import '../../../support/today_fakes.dart';
@@ -455,9 +457,9 @@ void main() {
   });
 
   Future<void> pullToRefresh(WidgetTester tester) async {
-    await ProviderScope.containerOf(
-      tester.element(find.byType(TodayScreen)),
-    ).read(todayControllerProvider.notifier).refresh();
+    await ProviderScope.containerOf(tester.element(find.byType(TodayScreen)))
+        .read(todayControllerProvider.notifier)
+        .refresh();
     await tester.pumpAndSettle();
   }
 
@@ -466,8 +468,17 @@ void main() {
     const serverCopy = 'A server error occurred. Please try again later.';
 
     testWidgets('failed scope switch: banner with Retry, switch usable, no other-scope data', (tester) async {
-      final repo = FakeTodayRepository([today(), boom, boom, today(needs: [needsJson(client: 'Back again')])]);
-      await pump(tester, who: user(Role.owner, staffId: 'st-me'), repo: repo);
+      final repo = FakeTodayRepository([
+        today(),
+        boom,
+        boom,
+        today(needs: [needsJson(client: 'Back again')]),
+      ]);
+      await pump(
+        tester,
+        who: user(Role.owner, staffId: 'st-me'),
+        repo: repo,
+      );
       await tester.tap(find.text('Me'));
       await tester.pumpAndSettle();
       expect(find.byType(SbSkeleton), findsNothing);
@@ -497,6 +508,55 @@ void main() {
       expect(find.byType(SbSkeleton), findsNothing);
       expect(find.text(serverCopy), findsOneWidget);
     });
+  });
+
+  group('background reloads on the error screen', () {
+    const boom = ApiError(message: 'boom', status: 500, isServer: true);
+
+    Future<(FakeTodayRepository, Completer<void>)> failedThenGated(WidgetTester tester) async {
+      final repo = FakeTodayRepository([boom, today()]);
+      await pump(
+        tester,
+        who: user(Role.owner, staffId: 'st-me'),
+        repo: repo,
+      );
+      final gate = Completer<void>();
+      repo.gate = gate.future;
+      return (repo, gate);
+    }
+
+    testWidgets('a poll keeps the banner and the scope switch while it is in flight', (tester) async {
+      final (repo, gate) = await failedThenGated(tester);
+      final poll = ProviderScope.containerOf(tester.element(find.byType(TodayScreen)))
+          .read(todayControllerProvider.notifier)
+          .refresh();
+      await tester.pump();
+      expect(find.byType(SbSkeleton), findsNothing);
+      expect(find.byType(SbSegmentedControl), findsOneWidget);
+      expect(find.byType(SbErrorBanner), findsOneWidget);
+      gate.complete();
+      await poll;
+      await tester.pumpAndSettle();
+      expect(find.text('Sarah Connor'), findsOneWidget);
+      expect(repo.calls, 2);
+    });
+
+    testWidgets('a Retry tap shows the skeleton while it is in flight', (tester) async {
+      final (_, gate) = await failedThenGated(tester);
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(find.byType(SbSkeleton), findsWidgets);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Sarah Connor'), findsOneWidget);
+    });
+  });
+
+  testWidgets('wide: a gap separates the stat cards from the body and the earnings card', (tester) async {
+    await pump(tester, size: const Size(1280, 900));
+    final stats = tester.getRect(find.byType(StatRow));
+    expect(tester.getRect(find.byType(TabletRightColumn)).top - stats.bottom, SbTokens.gap16);
+    expect(tester.getRect(find.byType(SbTabs)).top - stats.bottom, SbTokens.gap16);
   });
 
   group('decline form survives and is gated', () {
@@ -634,7 +694,11 @@ void main() {
 
     testWidgets('section caption reads "Requests and changes" beside the title', (tester) async {
       // Wider than 390 only because the square test font is much wider than Manrope.
-      await pump(tester, repo: FakeTodayRepository([today(needs: two, chair: [])]), size: const Size(600, 1600));
+      await pump(
+        tester,
+        repo: FakeTodayRepository([today(needs: two, chair: [])]),
+        size: const Size(600, 1600),
+      );
       final caption = tester.getCenter(find.text('Requests and changes'));
       final pill = tester.getCenter(find.byType(SbCountPill));
       expect((caption.dy - pill.dy).abs(), lessThan(12));
@@ -655,7 +719,14 @@ void main() {
       await pump(
         tester,
         repo: FakeTodayRepository([
-          today(needs: [], chair: [], up: [upNextJson(id: 'u-1'), upNextJson(id: 'u-2', client: 'Bo')]),
+          today(
+            needs: [],
+            chair: [],
+            up: [
+              upNextJson(id: 'u-1'),
+              upNextJson(id: 'u-2', client: 'Bo'),
+            ],
+          ),
         ]),
       );
       expect(find.byType(SbDividedCard), findsOneWidget);
@@ -715,8 +786,11 @@ void main() {
           textScale: 2,
         );
         expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.widgetWithText(SbSecondaryButton, 'Decline'));
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(SbSecondaryButton, 'Decline'));
         await tester.pumpAndSettle();
+        expect(find.byType(SbReasonChips), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

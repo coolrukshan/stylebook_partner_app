@@ -5,6 +5,9 @@ import '../data/models/today_models.dart';
 abstract class TodayCache {
   CachedToday? read(String key);
   void write(String key, PartnerToday data, DateTime fetchedAt);
+
+  /// Applies a change made on this device to every cached scope.
+  void updateAll(PartnerToday Function(PartnerToday data) change);
   void clear();
 }
 
@@ -22,6 +25,10 @@ class InMemoryTodayCache implements TodayCache {
 
   @override
   void write(String key, PartnerToday data, DateTime fetchedAt) => _store[key] = CachedToday(data, fetchedAt);
+
+  @override
+  void updateAll(PartnerToday Function(PartnerToday data) change) =>
+      _store.updateAll((_, c) => CachedToday(change(c.data), c.fetchedAt));
 
   @override
   void clear() => _store.clear();
