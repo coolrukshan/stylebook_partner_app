@@ -105,6 +105,17 @@ void main() {
     expect(repo.calls, hasLength(3), reason: 'polling again');
   });
 
+  testWidgets('a restored window without focus polls again', (tester) async {
+    final repo = await pumpCalendar(tester);
+    await lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    await lifecycle(tester, [AppLifecycleState.inactive]);
+    await tester.pump(const Duration(seconds: 61));
+    await tester.pumpAndSettle();
+    expect(repo.calls, hasLength(2));
+    await lifecycle(tester, [AppLifecycleState.resumed]);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('pull to refresh keeps spinning until the reload finishes', (tester) async {
     final repo = await pumpCalendar(tester);
     final gate = Completer<void>();
@@ -267,6 +278,21 @@ void main() {
       expect(find.text('You cannot view that calendar, so the filter was reset.'), findsNothing);
     });
 
+    for (final (what, next) in [('date', stripDay('30')), ('view', viewOf('Week'))]) {
+      testWidgets('the reset banner goes away with the next $what change', (tester) async {
+        final repo = FakeCalendarRepository((c) {
+          if (c.staffId == 'st-1') throw forbidden;
+          return calendarOf(defaultStaff());
+        });
+        await pumpCalendar(tester, repo: repo);
+        await tester.tap(chipOf('Kasun'));
+        await tester.pumpAndSettle();
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+        expect(find.text('You cannot view that calendar, so the filter was reset.'), findsNothing);
+      });
+    }
+
     testWidgets('does not loop when every filter is refused', (tester) async {
       final repo = FakeCalendarRepository((c) => throw forbidden);
       await pumpCalendar(
@@ -320,4 +346,39 @@ void main() {
     expect(repo.calls, hasLength(2), reason: 'one call when the wait is over');
     expect(tileOf('Shehan R.'), findsOneWidget);
   });
+
+  for (final wait in [0, 1]) {
+    testWidgets('429 with retryAfter $wait retries once, after a pause, then waits for the poll', (tester) async {
+      var limited = true;
+      final repo = FakeCalendarRepository((c) {
+        if (limited) throw ApiError(message: 'slow down', code: 'RATE_LIMITED', status: 429, retryAfter: wait);
+        return calendarOf(defaultStaff());
+      });
+      Future<void> run(int seconds) async {
+        for (var i = 0; i < seconds; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+      }
+
+      await pumpCalendar(tester, repo: repo);
+      await run(3);
+      expect(repo.calls, hasLength(1), reason: 'not straight away');
+      await run(30);
+      expect(repo.calls, hasLength(2), reason: 'one automatic retry');
+      await run(30);
+      expect(repo.calls, hasLength(3), reason: 'then the 60 s poll');
+      await run(20);
+      expect(repo.calls, hasLength(3));
+
+      // A good answer allows one automatic retry again.
+      limited = false;
+      await run(45);
+      expect(tileOf('Shehan R.'), findsOneWidget);
+      limited = true;
+      await run(60);
+      final refused = repo.calls.length;
+      await run(10);
+      expect(repo.calls.length, refused);
+    });
+  }
 }

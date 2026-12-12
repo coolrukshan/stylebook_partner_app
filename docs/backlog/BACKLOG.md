@@ -13,7 +13,7 @@
 | P-02c | Today: phone UI to PNG, request card, accept/decline panel, states | M | 1 | done (merged to dev) | feature/p02-today | Decline disabled (`kDeclineReasonSupported = false`) until Gap 1 | pm |
 | P-02d | Today: tablet layout, offline cache banner, goldens 390/1280, ARB | M | 1 | done (merged to dev) | feature/p02-today | None | pm |
 | P-02e | Today: specialist "My bookings" + All staff / Me switch (behind `staffId != null`) | M | 1 | blocked | feature/p02-today | Partly built; Backend Gap A (`staff_id`, `member_type` in `PartnerUserOut`) | dev |
-| P-03 | Calendar (Day/week/list, staff columns) | M | 1 | built and committed, awaiting review | feature/p03-calendar | Own-column default needs `staff_id` (Gap A) | dev |
+| P-03 | Calendar (Day/week/list, staff columns) | M | 1 | reviewed and approved (2026-12-13); not pushed or merged | feature/p03-calendar | Own-column default needs `staff_id` (Gap A) | dev |
 | P-04 | Booking detail (Side panel / bottom sheet) | M | 1 | todo | feature/p04-booking-detail | P-02 | dev |
 | P-05 | Move / no-show / message | M | 1 | todo | feature/p05-move-noshow-message | P-04 | dev |
 | P-06 | New booking (Walk-in/client modal/sheet) | M | 1 | todo | feature/p06-new-booking | P-03 | dev |

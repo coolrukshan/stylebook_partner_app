@@ -23,6 +23,15 @@ class DayGrid extends StatelessWidget {
   /// Set only when [date] is today.
   final int? nowMinute;
 
+  /// Passes a drag the hours cannot use on to the page around the grid.
+  bool _scrollPage(BuildContext context, OverscrollNotification n) {
+    final page = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
+    if (page != null && n.dragDetails != null) {
+      page.jumpTo((page.pixels + n.overscroll).clamp(page.minScrollExtent, page.maxScrollExtent));
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final hours = hourBounds([for (final s in data.schedules) ?s.dayOn(date)], minMinutes: _minCardMinutes);
@@ -68,55 +77,60 @@ class DayGrid extends StatelessWidget {
                   ],
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(vertical: SbTokens.gap8),
-                    child: SizedBox(
-                      height: height,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          for (var h = hours.start; h < hours.end; h++)
-                            Positioned(
-                              top: (h * 60 - top) * _perMinute,
-                              left: 0,
-                              right: 0,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Divider(height: SbTokens.strokeHairline),
-                                  Text(minuteText(h * 60), style: context.text.bodySmall),
-                                ],
-                              ),
-                            ),
-                          for (var i = 0; i < data.schedules.length; i++)
-                            Positioned(
-                              key: ValueKey('column-${data.schedules[i].staffId}'),
-                              left: SbTokens.calendarGutter + i * column,
-                              width: column,
-                              top: 0,
-                              bottom: 0,
-                              child: _Column(
-                                staffName: data.schedules[i].staffName,
-                                day: data.schedules[i].dayOn(date),
-                                top: top,
-                                bottom: hours.end * 60,
-                                width: column,
-                              ),
-                            ),
-                          if (now != null && now >= top && now <= hours.end * 60)
-                            Positioned(
-                              key: const ValueKey('now-line'),
-                              top: (now - top) * _perMinute,
-                              left: SbTokens.calendarGutter,
-                              right: 0,
-                              child: const IgnorePointer(
-                                child: ColoredBox(
-                                  color: SbColors.amber,
-                                  child: SizedBox(height: SbTokens.strokeThin),
+                  child: NotificationListener<OverscrollNotification>(
+                    onNotification: (n) => _scrollPage(context, n),
+                    child: SingleChildScrollView(
+                      // Clamping reports the drag past either end, which the page then takes.
+                      physics: const ClampingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(vertical: SbTokens.gap8),
+                      child: SizedBox(
+                        height: height,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            for (var h = hours.start; h < hours.end; h++)
+                              Positioned(
+                                top: (h * 60 - top) * _perMinute,
+                                left: 0,
+                                right: 0,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Divider(height: SbTokens.strokeHairline),
+                                    Text(minuteText(h * 60), style: context.text.bodySmall),
+                                  ],
                                 ),
                               ),
-                            ),
-                        ],
+                            for (var i = 0; i < data.schedules.length; i++)
+                              Positioned(
+                                key: ValueKey('column-${data.schedules[i].staffId}'),
+                                left: SbTokens.calendarGutter + i * column,
+                                width: column,
+                                top: 0,
+                                bottom: 0,
+                                child: _Column(
+                                  staffName: data.schedules[i].staffName,
+                                  day: data.schedules[i].dayOn(date),
+                                  top: top,
+                                  bottom: hours.end * 60,
+                                  width: column,
+                                ),
+                              ),
+                            if (now != null && now >= top && now <= hours.end * 60)
+                              Positioned(
+                                key: const ValueKey('now-line'),
+                                top: (now - top) * _perMinute,
+                                left: SbTokens.calendarGutter,
+                                right: 0,
+                                child: const IgnorePointer(
+                                  child: ColoredBox(
+                                    color: SbColors.amber,
+                                    child: SizedBox(height: SbTokens.strokeThin),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

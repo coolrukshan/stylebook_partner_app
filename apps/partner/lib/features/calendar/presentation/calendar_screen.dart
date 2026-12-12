@@ -21,6 +21,9 @@ import 'widgets/range_views.dart';
 
 typedef _Staff = ({String id, String name});
 
+/// Shortest pause after a 429, whatever the API says: "retry after 0" must not become a loop.
+const _minRetryWait = Duration(seconds: 5);
+
 /// Who is booked when. Phone: day strip, staff chips and agenda. >= 900 px: staff columns, week
 /// grid or table. A specialist only ever sees their own bookings.
 class CalendarScreen extends ConsumerStatefulWidget {
@@ -54,6 +57,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   String? _rosterOwner;
   List<_Staff> _roster = const [];
 
+  /// The one automatic reload after a 429 has been used; a good answer gives it back.
+  bool _autoRetried = false;
+
   /// Answers whose wait has been started, so a rebuild does not start it again.
   final _held = Expando<bool>();
 
@@ -72,6 +78,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           _returned();
         } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
           _poll?.cancel();
+        } else if (state == AppLifecycleState.inactive && !(_poll?.isActive ?? false)) {
+          // Back on screen without focus, e.g. a restored window: it must not stay stale.
+          _startPolling();
         }
       },
     );
@@ -129,7 +138,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     } catch (_) {}
   }
 
-  /// A 429 stops polls, Retry and refresh until the time the API asked for, then reloads once.
+  /// A 429 stops polls, Retry and refresh until the time the API asked for. Only the first of a run
+  /// of them reloads by itself; after that the poll and Retry do.
   void _holdIfRateLimited(AsyncValue<CalendarResult> answer) {
     final error = answer.error;
     if (answer.isLoading || error is! ApiError || error.status != 429 || _held[answer] == true) return;
@@ -137,8 +147,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     if (wait == null) return;
     _held[answer] = true;
     _cooldown?.cancel();
-    _cooldown = Timer(Duration(seconds: wait), () {
+    final pause = Duration(seconds: wait);
+    _cooldown = Timer(pause < _minRetryWait ? _minRetryWait : pause, () {
       setState(() => _cooldown = null);
+      if (_autoRetried) return;
+      _autoRetried = true;
       final app = WidgetsBinding.instance.lifecycleState;
       if (app != AppLifecycleState.paused && app != AppLifecycleState.hidden) _reloadIfVisible();
     });
@@ -170,6 +183,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final l10n = AppLocalizations.of(context);
     final user = ref.watch(currentUserProvider);
     if (user == null) return const SizedBox.shrink();
+    // The "filter was reset" note belongs to the date and view it happened on.
+    ref.listen(calendarSelectionProvider, (before, after) {
+      if (before != null && (before.date != after.date || before.view != after.view)) _filterReset = false;
+    });
 
     final specialist = user.role == Role.specialist;
     if (specialist && user.staffId == null) {
@@ -219,13 +236,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     }
     _rosterQuery = null;
     CalendarResult? unfiltered = shown?.query.staffId == null ? shown : null;
+    var rosterAnswered = true;
     if (!specialist && query.staffId != null && _roster.isEmpty) {
       final today = salonToday(ref.read(clockProvider)(), user.timeZone);
       final rosterQuery = _rosterQuery = (owner: owner, from: today, to: today, view: CalendarView.day, staffId: null);
       final roster = ref.watch(calendarProvider(rosterQuery));
       _holdIfRateLimited(roster);
       unfiltered = roster.value;
+      rosterAnswered = !roster.isLoading && !roster.hasError;
     }
+    if (rosterAnswered && !async.isLoading && !async.hasError) _autoRetried = false;
     if (unfiltered != null) {
       _roster = [for (final s in unfiltered.data.schedules) (id: s.staffId, name: s.staffName)];
     }

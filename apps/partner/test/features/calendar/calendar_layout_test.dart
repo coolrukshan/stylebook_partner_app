@@ -84,6 +84,26 @@ void main() {
     });
   }
 
+  testWidgets('web Day on a short screen: dragging the grid also scrolls the page', (tester) async {
+    await pumpCalendar(tester, shell: true, size: const Size(932, 430), repo: _busy());
+    final page = tester.state<ScrollableState>(_page).position;
+    expect(page.maxScrollExtent, greaterThan(0));
+    final grid = find.byKey(const ValueKey('day-grid'));
+    Offset inGrid() => Offset(tester.getCenter(grid).dx, 380);
+
+    for (var i = 0; i < 6; i++) {
+      await tester.dragFrom(inGrid(), const Offset(0, -250));
+      await tester.pumpAndSettle();
+    }
+    expect(page.pixels, page.maxScrollExtent);
+
+    for (var i = 0; i < 6; i++) {
+      await tester.dragFrom(inGrid(), const Offset(0, 250));
+      await tester.pumpAndSettle();
+    }
+    expect(page.pixels, 0);
+  });
+
   testWidgets('two bookings at 2:00 PM both show on a phone', (tester) async {
     await pumpCalendar(
       tester,
