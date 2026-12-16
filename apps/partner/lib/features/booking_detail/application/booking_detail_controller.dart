@@ -85,6 +85,9 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
 
   ({BookingAction action, String? reason, String key})? _attempt;
 
+  /// Bumped by every refresh and action. An answer asked for under an older number is out of date.
+  var _generation = 0;
+
   String get _cacheKey => '${ref.read(currentUserProvider)?.salonId}:$bookingId';
 
   @override
@@ -95,14 +98,15 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
       final timer = Timer.periodic(every, (_) => reload());
       ref.onDispose(timer.cancel);
     }
-    return _fetch();
+    return _fetch(++_generation);
   }
 
-  Future<BookingDetailState> _fetch() async {
+  Future<BookingDetailState> _fetch(int generation) async {
     final cache = ref.read(bookingDetailCacheProvider);
     try {
       final detail = await ref.read(bookingDetailRepositoryProvider).fetch(bookingId);
-      return BookingDetailState(cache[_cacheKey] = detail);
+      if (generation == _generation) cache[_cacheKey] = detail;
+      return BookingDetailState(detail);
     } on ApiError catch (e) {
       final cached = e.isOffline ? cache[_cacheKey] : null;
       if (cached == null) rethrow;
@@ -110,24 +114,27 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
     }
   }
 
-  /// Refetch, keeping what is on screen if it fails. [failure] is carried over to the new data.
+  /// Refetch, keeping what is on screen if it fails. [failure] is shown with the new data; an
+  /// earlier message and the "Updated" note are dropped.
   Future<void> reload({String? failure}) async {
     final before = state.value;
-    if (before?.busy != null) return;
+    // While loading, the load in flight is already the newest answer.
+    if (state.isLoading || before?.busy != null) return;
+    final generation = ++_generation;
     try {
-      final next = await _fetch();
-      if (!ref.mounted || state.value?.busy != null) return;
+      final next = await _fetch(generation);
+      if (!ref.mounted || generation != _generation) return;
       final changed = before != null && before.detail.status != next.detail.status;
       state = AsyncData(
         BookingDetailState(
           next.detail,
           isStale: next.isStale,
-          failure: failure ?? state.value?.failure,
-          updatedElsewhere: (failure == null && changed) || (before?.updatedElsewhere ?? false),
+          failure: failure,
+          updatedElsewhere: failure == null && changed,
         ),
       );
     } catch (e, st) {
-      if (!ref.mounted) return;
+      if (!ref.mounted || generation != _generation) return;
       // Gone or no longer ours: the screen closes. Anything else keeps the booking shown.
       final gone = e is ApiError && (e.status == 404 || e.status == 403);
       if (gone || before == null) state = AsyncError(e, st);
@@ -142,6 +149,7 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
   Future<void> perform(BookingAction action, {String? reason}) async {
     final before = state.value;
     if (before == null || before.busy != null) return;
+    _generation++;
     state = AsyncData(before.withBusy(action));
     final last = _attempt;
     final key = last != null && last.action == action && last.reason == reason ? last.key : ref.read(uuidProvider).v4();
@@ -156,7 +164,8 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
       final detail = json == null ? before.detail : BookingDetail.fromJson(json);
       ref.read(bookingDetailCacheProvider)[_cacheKey] = detail;
       state = AsyncData(BookingDetailState(detail));
-      _refreshLists(action, result.status);
+      _applyToToday(action, result.status);
+      _refreshLists();
     } catch (e) {
       // Keep the key only when the outcome is unknown: the retry is the same attempt.
       if (!isTransportError(e)) _attempt = null;
@@ -167,25 +176,34 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
         return;
       }
       state = AsyncData(BookingDetailState(before.detail, failure: message));
-      if (status == 409 || status == 404 || status == 403) await reload(failure: message);
+      final moved = status == 409 || status == 404 || status == 403;
+      // Also when the outcome is unknown: the action may have gone through.
+      if (moved || isTransportError(e)) _refreshLists();
+      if (moved) await reload(failure: message);
     } finally {
       keepAlive.close();
     }
   }
 
-  /// Today and Calendar show the same booking.
-  void _refreshLists(BookingAction action, String status) {
-    ref.invalidate(calendarProvider);
-    // The suggested replacement does not exist in this Riverpod version.
-    // ignore: deprecated_member_use
-    if (!ref.exists(todayControllerProvider)) return;
+  // The suggested replacement for `exists` is not in this Riverpod version.
+  // ignore: deprecated_member_use
+  bool get _todayOpen => ref.exists(todayControllerProvider);
+
+  /// Shows a confirmed action on Today before it refetches.
+  void _applyToToday(BookingAction action, String status) {
+    if (!_todayOpen) return;
     final today = ref.read(todayControllerProvider.notifier);
     if (action == BookingAction.accept || action == BookingAction.decline) {
       today.removeNeedsAction(bookingId);
     } else {
       today.applyStatus(bookingId, status);
     }
-    unawaited(today.refresh());
+  }
+
+  /// Today and Calendar show the same booking.
+  void _refreshLists() {
+    ref.invalidate(calendarProvider);
+    if (_todayOpen) unawaited(ref.read(todayControllerProvider.notifier).refresh());
   }
 }
 

@@ -58,6 +58,7 @@ class BookingDetail {
     required this.paymentMethod,
     this.address,
     this.clientName,
+    this.isAccountHolder = false,
     this.clientAvatarUrl,
     this.hairType,
     this.clientNotes,
@@ -90,6 +91,10 @@ class BookingDetail {
 
   /// Null for a walk-in recorded without a name.
   final String? clientName;
+
+  /// Whether [userId] is this client. False for walk-ins without an account and for bookings
+  /// made for someone else, whose account history belongs to another person.
+  final bool isAccountHolder;
   final String? clientAvatarUrl;
   final String? hairType;
 
@@ -134,6 +139,7 @@ class BookingDetail {
       paymentMethod: j['payment_method'] as String? ?? '',
       address: address.isEmpty ? null : address,
       clientName: j['client_name'] as String?,
+      isAccountHolder: j['client_is_account_holder'] as bool? ?? false,
       clientAvatarUrl: j['client_avatar_url'] as String?,
       hairType: j['hair_type'] as String?,
       clientNotes: j['client_notes'] as String?,

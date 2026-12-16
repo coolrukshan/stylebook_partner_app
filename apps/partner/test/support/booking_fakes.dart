@@ -57,6 +57,7 @@ Map<String, dynamic> detailJson({
   'address_snapshot': null,
   'patch_test_booking_id': null,
   'client_name': client,
+  'client_is_account_holder': client != null,
   'client_avatar_url': null,
   'hair_type': null,
   'client_notes': null,
@@ -95,8 +96,12 @@ class FakeBookingDetailRepository implements BookingDetailRepository {
   }
 }
 
-List<Override> bookingTestOverrides({FakeBookingDetailRepository? detail, FakeBookingActionsRepository? actions}) => [
+List<Override> bookingTestOverrides({
+  FakeBookingDetailRepository? detail,
+  FakeBookingActionsRepository? actions,
+  FakeTodayRepository? today,
+}) => [
   bookingDetailRepositoryProvider.overrideWithValue(detail ?? FakeBookingDetailRepository()),
   bookingPollIntervalProvider.overrideWithValue(null),
-  ...todayTestOverrides(actions: actions),
+  ...todayTestOverrides(actions: actions, today: today),
 ];

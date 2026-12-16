@@ -72,7 +72,7 @@ class BookingSections extends StatelessWidget {
               },
             ),
           ),
-        if (b.referencePhotoUrl case final url? when url.startsWith('http'))
+        if (b.referencePhotoUrl case final url? when _safeToLoad(url))
           SbSection(
             title: l10n.sectionReferencePhoto,
             children: [
@@ -96,6 +96,13 @@ class BookingSections extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Encrypted links only, apart from the local development server.
+bool _safeToLoad(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return false;
+  return uri.scheme == 'https' || (uri.scheme == 'http' && uri.host == 'localhost');
 }
 
 class _AmountRow extends StatelessWidget {

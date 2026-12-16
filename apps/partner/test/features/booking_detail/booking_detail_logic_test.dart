@@ -9,6 +9,7 @@ import 'package:stylebook_partner/features/booking_detail/application/booking_de
 import 'package:stylebook_partner/features/booking_detail/data/booking_detail_repository.dart';
 import 'package:stylebook_partner/features/booking_detail/data/models/booking_action.dart';
 import 'package:stylebook_partner/features/booking_detail/data/models/booking_detail.dart';
+import 'package:stylebook_partner/features/today/application/today_controller.dart';
 
 import '../../support/booking_fakes.dart';
 import '../../support/today_fakes.dart';
@@ -117,16 +118,18 @@ void main() {
   group('BookingDetailController', () {
     late FakeBookingDetailRepository repo;
     late FakeBookingActionsRepository actions;
+    late FakeTodayRepository today;
     late ProviderContainer c;
     final provider = bookingDetailProvider('b-1');
 
     Future<BookingDetailController> open(List<Object> results) async {
       repo = FakeBookingDetailRepository(results);
       actions = FakeBookingActionsRepository();
+      today = FakeTodayRepository();
       c = ProviderContainer(
         overrides: [
           currentUserProvider.overrideWithValue(_user(Role.owner)),
-          ...bookingTestOverrides(detail: repo, actions: actions),
+          ...bookingTestOverrides(detail: repo, actions: actions, today: today),
         ],
       );
       addTearDown(c.dispose);
@@ -182,6 +185,59 @@ void main() {
       await n.reload();
       expect(state().updatedElsewhere, isTrue);
     });
+
+    test('a refresh that started before an action cannot undo it', () async {
+      final n = await open([detailJson()]);
+      final gate = Completer<void>();
+      repo.gate = gate.future;
+      final slow = n.reload();
+      repo.gate = null;
+      actions.json = detailJson(status: 'checked_in');
+      await n.perform(BookingAction.checkIn);
+      gate.complete();
+      await slow;
+      expect(state().detail.status, 'checked_in');
+      expect(c.read(bookingDetailCacheProvider).values.single.status, 'checked_in');
+    });
+
+    test('an older refresh that answers last is dropped', () async {
+      final n = await open([detailJson(), detailJson(), detailJson(status: 'cancelled')]);
+      final gate = Completer<void>();
+      repo.gate = gate.future;
+      final older = n.reload();
+      repo.gate = null;
+      await n.reload();
+      gate.complete();
+      await older;
+      expect(state().detail.status, 'cancelled');
+    });
+
+    test('the error and the Updated note go away on the next refresh', () async {
+      final n = await open([detailJson(), detailJson(status: 'cancelled')]);
+      await n.reload();
+      expect(state().updatedElsewhere, isTrue);
+      actions.error = ApiError.server('down', 500);
+      await n.perform(BookingAction.checkIn);
+      expect(state().failure, 'down');
+      await n.reload();
+      expect(state().failure, isNull);
+      expect(state().updatedElsewhere, isFalse);
+    });
+
+    for (final (name, error) in [
+      ('a conflict', const ApiError(message: 'x', code: 'INVALID_TRANSITION', status: 409)),
+      ('a lost response', ApiError.server('x', 500)),
+    ]) {
+      test('$name refreshes Today, which may be out of date', () async {
+        final n = await open([detailJson()]);
+        c.listen(todayControllerProvider, (_, _) {});
+        await c.read(todayControllerProvider.future);
+        actions.error = error;
+        await n.perform(BookingAction.checkIn);
+        await pumpEventQueue();
+        expect(today.calls, 2);
+      });
+    }
 
     test('offline keeps the last answer and marks it stale', () async {
       final n = await open([detailJson(), const ApiError(message: 'off', code: 'OFFLINE', isOffline: true)]);

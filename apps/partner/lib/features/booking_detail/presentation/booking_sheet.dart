@@ -135,9 +135,7 @@ class _BookingSheetState extends ConsumerState<BookingSheet> {
   List<Widget> _loaded(BuildContext context, AppLocalizations l10n, BookingDetailState state) {
     final booking = state.detail;
     final name = booking.clientName;
-    final summary = name == null ? null : ref.watch(clientSummaryProvider(booking.userId)).value;
-    // For a booking made for someone else, the account's history belongs to another person.
-    final history = summary?.fullName == name ? summary : null;
+    final history = booking.isAccountHolder ? ref.watch(clientSummaryProvider(booking.userId)).value : null;
     final actions = visibleActions(booking, ref.watch(currentUserProvider));
     final line = [
       booking.segments.map((s) => s.serviceName).join(' + '),
