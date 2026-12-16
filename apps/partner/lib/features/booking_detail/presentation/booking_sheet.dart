@@ -6,12 +6,18 @@ import 'package:sb_ui/sb_ui.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../auth/application/providers.dart';
 import '../../calendar/presentation/calendar_labels.dart';
-import '../../today/application/today_controller.dart' show declineEnabledProvider;
+import '../../today/application/today_controller.dart' show declineEnabledProvider, nowProvider;
 import '../../today/presentation/today_labels.dart' show isLargeText;
 import '../../today/presentation/widgets/decline_panel.dart';
 import '../application/booking_detail_controller.dart';
+import '../application/move_providers.dart';
 import '../data/models/booking_action.dart';
+import '../data/models/booking_detail.dart';
+import '../data/models/move_request.dart';
 import 'widgets/booking_sections.dart';
+import 'widgets/message_thread.dart';
+import 'widgets/move_panel.dart';
+import 'widgets/no_show_panel.dart';
 
 /// What the list that opened the booking already knew, shown until the detail arrives.
 class BookingSeed {
@@ -32,8 +38,14 @@ class BookingSheet extends ConsumerStatefulWidget {
   ConsumerState<BookingSheet> createState() => _BookingSheetState();
 }
 
+/// What is open under the buttons; one at a time.
+enum _Panel { none, decline, move, noShow, message }
+
 class _BookingSheetState extends ConsumerState<BookingSheet> {
-  var _declining = false;
+  var _panel = _Panel.none;
+
+  /// The last move went through; shown until the next panel opens.
+  var _moved = false;
   var _closed = false;
   late final AppLifecycleListener _lifecycle;
 
@@ -50,6 +62,39 @@ class _BookingSheetState extends ConsumerState<BookingSheet> {
   }
 
   BookingDetailController get _controller => ref.read(bookingDetailProvider(widget.bookingId).notifier);
+
+  void _show(_Panel panel) => setState(() {
+    _panel = panel;
+    _moved = false;
+  });
+
+  Future<void> _move(MoveRequest move) async {
+    final ok = await _controller.perform(BookingAction.move, move: move);
+    if (!mounted) return;
+    // Either way the times have changed: ours moved, or the chosen one was taken.
+    ref.invalidate(freeSlotsProvider);
+    if (ok) {
+      setState(() {
+        _panel = _Panel.none;
+        _moved = true;
+      });
+    }
+  }
+
+  void _message(BookingDetail booking, String name) {
+    if (MediaQuery.sizeOf(context).width >= SbTokens.wideBreakpoint) {
+      _show(_panel == _Panel.message ? _Panel.none : _Panel.message);
+      return;
+    }
+    _show(_Panel.none);
+    showSbSheet<void>(
+      context,
+      builder: (context) => FractionallySizedBox(
+        heightFactor: 1,
+        child: MessageThread(userId: booking.userId, name: name, fill: true, onClose: () => Navigator.pop(context)),
+      ),
+    );
+  }
 
   /// A booking that is gone, or not this user's to see, closes with a message.
   void _closeIfUnavailable(AsyncValue<BookingDetailState> value) {
@@ -71,7 +116,15 @@ class _BookingSheetState extends ConsumerState<BookingSheet> {
   @override
   Widget build(BuildContext context) {
     final provider = bookingDetailProvider(widget.bookingId);
-    ref.listen(provider, (_, next) => _closeIfUnavailable(next));
+    ref.listen(provider, (previous, next) {
+      _closeIfUnavailable(next);
+      // The booking moved under us: the offered times are no longer right.
+      final a = previous?.value?.detail;
+      final b = next.value?.detail;
+      if (a != null && b != null && (a.date != b.date || a.startMinute != b.startMinute)) {
+        ref.invalidate(freeSlotsProvider);
+      }
+    });
     final value = ref.watch(provider);
     final l10n = AppLocalizations.of(context);
     final state = value.isLoading ? null : value.value;
@@ -136,7 +189,11 @@ class _BookingSheetState extends ConsumerState<BookingSheet> {
     final booking = state.detail;
     final name = booking.clientName;
     final history = booking.isAccountHolder ? ref.watch(clientSummaryProvider(booking.userId)).value : null;
-    final actions = visibleActions(booking, ref.watch(currentUserProvider));
+    final user = ref.watch(currentUserProvider);
+    // The salon's clock, ticking once a minute: No-show appears when the booking starts.
+    final salonNow = SalonClock.toSalonTime(ref.watch(nowProvider), user?.timeZone ?? SessionUser.defaultTimeZone);
+    final actions = visibleActions(booking, user, salonNow: salonNow);
+    final messageable = canMessage(booking, user);
     final line = [
       booking.segments.map((s) => s.serviceName).join(' + '),
       l10n.timeRange(minuteText(booking.startMinute), minuteText(booking.endMinute)),
@@ -165,22 +222,100 @@ class _BookingSheetState extends ConsumerState<BookingSheet> {
         Semantics(liveRegion: true, child: Text(l10n.bookingUpdated, style: context.text.labelMedium)),
         const SizedBox(height: SbTokens.gap8),
       ],
+      if (_moved) ...[
+        Semantics(liveRegion: true, child: Text(l10n.moveDone, style: context.text.labelMedium)),
+        const SizedBox(height: SbTokens.gap8),
+      ],
       if (habit.isNotEmpty) ...[SbInfoStrip(habit), const SizedBox(height: SbTokens.gap12)],
-      if (actions.isNotEmpty) _actions(l10n, state, actions),
+      ..._actions(context, l10n, state, actions, salonNow: salonNow, messageable: messageable),
       BookingSections(booking: booking, history: history),
     ];
   }
 
-  Widget _actions(AppLocalizations l10n, BookingDetailState state, List<BookingAction> actions) {
+  List<Widget> _actions(
+    BuildContext context,
+    AppLocalizations l10n,
+    BookingDetailState state,
+    List<BookingAction> actions, {
+    required DateTime salonNow,
+    required bool messageable,
+  }) {
+    final booking = state.detail;
+    final canAct = !state.isStale && state.busy == null;
+    final main = _mainAction(l10n, state, actions.where((a) => !a.isSecondary).toList());
+    final canMove = actions.contains(BookingAction.move);
+    final canNoShow = actions.contains(BookingAction.noShow);
+    final name = booking.clientName ?? l10n.walkIn;
+
+    VoidCallback? toggle(_Panel panel) => canAct ? () => _show(_panel == panel ? _Panel.none : panel) : null;
+    final buttons = <Widget>[
+      if (canMove) SbSecondaryButton(label: l10n.moveAction, compact: true, onPressed: toggle(_Panel.move)),
+      if (messageable)
+        SbSecondaryButton(
+          label: l10n.messageAction,
+          compact: true,
+          onPressed: state.isStale ? null : () => _message(booking, name),
+        ),
+      if (canNoShow) SbSecondaryButton(label: l10n.noShowAction, compact: true, onPressed: toggle(_Panel.noShow)),
+    ];
+
+    final Widget? panel = switch (_panel) {
+      _Panel.move when canMove => MovePanel(
+        // A fresh panel if the booking moved.
+        key: ValueKey((booking.date, booking.startMinute)),
+        booking: booking,
+        today: DateTime(salonNow.year, salonNow.month, salonNow.day),
+        busy: state.busy == BookingAction.move,
+        enabled: canAct,
+        onMove: _move,
+        onBack: () => _show(_Panel.none),
+      ),
+      _Panel.noShow when canNoShow => NoShowPanel(
+        busy: state.busy == BookingAction.noShow,
+        enabled: canAct,
+        onConfirm: () => _controller.perform(BookingAction.noShow),
+        onBack: () => _show(_Panel.none),
+      ),
+      _Panel.message when messageable => MessageThread(
+        userId: booking.userId,
+        name: name,
+        onClose: () => _show(_Panel.none),
+      ),
+      _ => null,
+    };
+
+    return [
+      ?main,
+      if (buttons.isNotEmpty) ...[
+        if (main != null) const SizedBox(height: SbTokens.gap12),
+        if (isLargeText(context))
+          for (final (i, button) in buttons.indexed) ...[if (i > 0) const SizedBox(height: SbTokens.gap8), button]
+        else
+          Row(
+            children: [
+              for (final (i, button) in buttons.indexed) ...[
+                if (i > 0) const SizedBox(width: SbTokens.gap8),
+                Expanded(child: button),
+              ],
+            ],
+          ),
+      ],
+      if (panel != null) ...[const SizedBox(height: SbTokens.gap12), panel],
+    ];
+  }
+
+  /// The button (or pair) for the booking's next step, or the decline form in its place.
+  Widget? _mainAction(AppLocalizations l10n, BookingDetailState state, List<BookingAction> actions) {
+    if (actions.isEmpty) return null;
     final canAct = !state.isStale && state.busy == null;
     VoidCallback? run(BookingAction action) => canAct ? () => _controller.perform(action) : null;
 
-    if (_declining && actions.contains(BookingAction.decline)) {
+    if (_panel == _Panel.decline && actions.contains(BookingAction.decline)) {
       return DeclinePanel(
         busy: state.busy == BookingAction.decline,
         enabled: !state.isStale,
         errorText: state.fieldError,
-        onBack: () => setState(() => _declining = false),
+        onBack: () => _show(_Panel.none),
         onConfirm: (reason) => _controller.perform(BookingAction.decline, reason: reason),
       );
     }
@@ -201,7 +336,7 @@ class _BookingSheetState extends ConsumerState<BookingSheet> {
             Expanded(
               child: SbSecondaryButton(
                 label: l10n.decline,
-                onPressed: canAct && declineEnabled ? () => setState(() => _declining = true) : null,
+                onPressed: canAct && declineEnabled ? () => _show(_Panel.decline) : null,
               ),
             ),
           ],

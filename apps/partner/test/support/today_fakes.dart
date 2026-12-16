@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:stylebook_partner/features/booking_detail/data/booking_actions_repository.dart';
 import 'package:stylebook_partner/features/booking_detail/data/models/booking_action.dart';
+import 'package:stylebook_partner/features/booking_detail/data/models/move_request.dart';
 import 'package:stylebook_partner/features/today/application/realtime_provider.dart';
 import 'package:stylebook_partner/features/today/application/today_controller.dart';
 import 'package:stylebook_partner/features/today/data/models/today_models.dart';
@@ -69,19 +70,18 @@ Map<String, dynamic> upNextJson({
   String start = '2026-10-29T05:00:00Z',
   String end = '2026-10-29T05:45:00Z',
   String staffId = 'st-1',
-}) =>
-    {
-      'booking_id': id,
-      'client_name': client,
-      'services': [serviceJson(staffId: staffId)],
-      'start_time_utc': start,
-      'end_time_utc': end,
-      'total_cents': 100000,
-      'status': 'confirmed',
-      'staff_id': staffId,
-      'staff_name': 'Alice Stylist',
-      'minutes_until_start': 90,
-    };
+}) => {
+  'booking_id': id,
+  'client_name': client,
+  'services': [serviceJson(staffId: staffId)],
+  'start_time_utc': start,
+  'end_time_utc': end,
+  'total_cents': 100000,
+  'status': 'confirmed',
+  'staff_id': staffId,
+  'staff_name': 'Alice Stylist',
+  'minutes_until_start': 90,
+};
 
 Map<String, dynamic> todayJson({
   List<Map<String, dynamic>>? needs,
@@ -140,6 +140,7 @@ class FakeBookingActionsRepository implements BookingActionsRepository {
   Map<String, dynamic>? json;
   Future<void>? gate;
   final calls = <({String id, BookingAction action, String? reason, String key})>[];
+  final moves = <MoveRequest?>[];
 
   @override
   Future<BookingActionResult> perform(
@@ -147,8 +148,10 @@ class FakeBookingActionsRepository implements BookingActionsRepository {
     BookingAction action, {
     String? reason,
     required String idempotencyKey,
+    MoveRequest? move,
   }) async {
     calls.add((id: bookingId, action: action, reason: reason, key: idempotencyKey));
+    moves.add(move);
     if (gate != null) await gate;
     if (error != null) throw error!;
     return BookingActionResult(bookingId: bookingId, status: status, json: json);

@@ -67,6 +67,8 @@ void main() {
         BookingAction.checkIn: 'check_in',
         BookingAction.start: 'start',
         BookingAction.complete: 'complete',
+        BookingAction.move: 'move',
+        BookingAction.noShow: 'no_show',
       },
     );
   });

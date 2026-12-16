@@ -9,6 +9,7 @@ import '../../today/application/today_controller.dart';
 import '../data/booking_detail_repository.dart';
 import '../data/models/booking_action.dart';
 import '../data/models/booking_detail.dart';
+import '../data/models/move_request.dart';
 
 final bookingDetailRepositoryProvider = Provider<BookingDetailRepository>(
   (ref) => BookingDetailRepository(dio: ref.watch(dioProvider)),
@@ -33,19 +34,54 @@ final clientSummaryProvider = FutureProvider.autoDispose.family<ClientSummary?, 
   }
 }, retry: (_, _) => null);
 
-/// The buttons to show: what the API allows, narrowed by role. A specialist acts on their own
-/// booking only; without a `staff_id` that cannot be told, so the API decides.
-List<BookingAction> visibleActions(BookingDetail booking, SessionUser? user) {
-  if (user == null) return const [];
+/// A specialist acts on their own booking only; without a `staff_id` that cannot be told, so the
+/// API decides.
+bool _isSomeoneElses(BookingDetail booking, SessionUser user) {
   final staffId = user.staffId;
-  if (user.role == Role.specialist && staffId != null && !booking.segments.any((s) => s.staffId == staffId)) {
-    return const [];
+  return user.role == Role.specialist && staffId != null && !booking.segments.any((s) => s.staffId == staffId);
+}
+
+/// Move keeps one person's steps back to back with one specialist, so only such a salon visit can
+/// be moved without changing its shape.
+bool _canBeMoved(BookingDetail b) {
+  if (b.partySize > 1 || b.isHomeVisit || b.isSplit || b.segments.isEmpty) return false;
+  var next = b.startMinute;
+  for (final s in b.segments) {
+    if (s.staffId != b.segments.first.staffId || s.startMinute != next) return false;
+    next += s.durationMinutes;
   }
+  return true;
+}
+
+/// The buttons to show: what the API allows, narrowed by role. [salonNow] is the wall-clock time
+/// at the salon: a no-show is offered only once the booking has started (the API does not check).
+List<BookingAction> visibleActions(BookingDetail booking, SessionUser? user, {required DateTime salonNow}) {
+  if (user == null || _isSomeoneElses(booking, user)) return const [];
+  final manages = user.role != Role.specialist;
+  final start = DateTime(
+    booking.date.year,
+    booking.date.month,
+    booking.date.day,
+    booking.startMinute ~/ 60,
+    booking.startMinute % 60,
+  );
+  final now = DateTime(salonNow.year, salonNow.month, salonNow.day, salonNow.hour, salonNow.minute);
   return [
     for (final action in BookingAction.values)
-      if (booking.allowedActions.contains(action.wire)) action,
+      if (booking.allowedActions.contains(action.wire) &&
+          switch (action) {
+            BookingAction.move => manages && _canBeMoved(booking),
+            BookingAction.noShow => manages && !now.isBefore(start),
+            _ => true,
+          })
+        action,
   ];
 }
+
+/// Messaging needs `user_id` to be the client. For walk-ins and bookings made for someone else it
+/// is another person, and a thread with oneself is no thread.
+bool canMessage(BookingDetail booking, SessionUser? user) =>
+    user != null && booking.isAccountHolder && booking.userId != user.id && !_isSomeoneElses(booking, user);
 
 class BookingDetailState {
   const BookingDetailState(
@@ -83,7 +119,7 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
   BookingDetailController(this.bookingId);
   final String bookingId;
 
-  ({BookingAction action, String? reason, String key})? _attempt;
+  ({BookingAction action, String? reason, MoveRequest? move, String key})? _attempt;
 
   /// Bumped by every refresh and action. An answer asked for under an older number is out of date.
   var _generation = 0;
@@ -130,7 +166,7 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
     try {
       final next = await _fetch(generation);
       if (!ref.mounted || generation != _generation) return;
-      final changed = before != null && before.detail.status != next.detail.status;
+      final changed = before != null && _differs(before.detail, next.detail);
       final message = _pendingFailure;
       _pendingFailure = null;
       state = AsyncData(
@@ -149,25 +185,30 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
     }
   }
 
+  static bool _differs(BookingDetail a, BookingDetail b) =>
+      a.status != b.status || a.date != b.date || a.startMinute != b.startMinute;
+
   Future<void> retry() async {
     state = const AsyncLoading();
     ref.invalidateSelf();
   }
 
-  Future<void> perform(BookingAction action, {String? reason}) async {
+  /// True once the API has done it.
+  Future<bool> perform(BookingAction action, {String? reason, MoveRequest? move}) async {
     final before = state.value;
-    if (before == null || before.busy != null) return;
+    if (before == null || before.busy != null) return false;
     _generation++;
     _pendingFailure = null;
     state = AsyncData(before.withBusy(action));
     final last = _attempt;
-    final key = last != null && last.action == action && last.reason == reason ? last.key : ref.read(uuidProvider).v4();
-    _attempt = (action: action, reason: reason, key: key);
+    final same = last != null && last.action == action && last.reason == reason && last.move == move;
+    final key = same ? last.key : ref.read(uuidProvider).v4();
+    _attempt = (action: action, reason: reason, move: move, key: key);
     final keepAlive = ref.keepAlive(); // closing the sheet must not drop the outcome
     try {
       final result = await ref
           .read(bookingActionsRepositoryProvider)
-          .perform(bookingId, action, reason: reason, idempotencyKey: key);
+          .perform(bookingId, action, reason: reason, move: move, idempotencyKey: key);
       _attempt = null;
       final json = result.json;
       final detail = json == null ? before.detail : BookingDetail.fromJson(json);
@@ -175,20 +216,24 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
       state = AsyncData(BookingDetailState(detail));
       _applyToToday(action, result.status);
       _refreshLists();
+      return true;
     } catch (e) {
       // Keep the key only when the outcome is unknown: the retry is the same attempt.
       if (!isTransportError(e)) _attempt = null;
       final message = e is ApiError ? e.message : '$e';
       final status = e is ApiError ? e.status : null;
-      if (status == 422) {
+      // Gone: it must not stay readable offline, even if the refetch cannot reach the server.
+      if (status == 404) ref.read(bookingDetailCacheProvider).remove(_cacheKey);
+      if (status == 422 && action == BookingAction.decline) {
         state = AsyncData(BookingDetailState(before.detail, fieldError: message));
-        return;
+        return false;
       }
       state = AsyncData(BookingDetailState(before.detail, failure: message));
       final moved = status == 409 || status == 404 || status == 403;
       // Also when the outcome is unknown: the action may have gone through.
       if (moved || isTransportError(e)) _refreshLists();
       if (moved) await reload(failure: message);
+      return false;
     } finally {
       keepAlive.close();
     }

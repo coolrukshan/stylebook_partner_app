@@ -90,7 +90,11 @@ class BookingSections extends StatelessWidget {
           children: [
             _AmountRow(label: l10n.totalLabel, cents: b.totalCents),
             if (b.depositCents > 0) _AmountRow(label: l10n.depositLabel, cents: b.depositCents),
-            if (b.cancellationFeeCents > 0) _AmountRow(label: l10n.feeLabel, cents: b.cancellationFeeCents),
+            if (b.cancellationFeeCents > 0)
+              _AmountRow(
+                label: b.status == 'no_show' ? l10n.noShowFeeLabel : l10n.feeLabel,
+                cents: b.cancellationFeeCents,
+              ),
           ],
         ),
       ],
