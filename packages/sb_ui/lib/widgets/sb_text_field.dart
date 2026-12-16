@@ -21,6 +21,8 @@ class SbTextField extends StatelessWidget {
     this.autofillHints,
     this.inputFormatters,
     this.maxLength,
+    this.minLines,
+    this.maxLines = 1,
     this.obscureText = false,
     this.autocorrect = true,
     this.enableSuggestions = true,
@@ -44,6 +46,10 @@ class SbTextField extends StatelessWidget {
   final Iterable<String>? autofillHints;
   final List<TextInputFormatter>? inputFormatters;
   final int? maxLength;
+  final int? minLines;
+
+  /// The field grows up to this many lines.
+  final int maxLines;
   final bool obscureText;
   final bool autocorrect;
   final bool enableSuggestions;
@@ -81,6 +87,8 @@ class SbTextField extends StatelessWidget {
           autofillHints: autofillHints,
           inputFormatters: inputFormatters,
           maxLength: maxLength,
+          minLines: minLines,
+          maxLines: maxLines,
           maxLengthEnforcement: MaxLengthEnforcement.enforced,
           obscureText: obscureText,
           autocorrect: autocorrect,

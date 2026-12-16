@@ -8,6 +8,7 @@ int _minutes(String hhmm) {
 
 class BookingSegment {
   const BookingSegment({
+    required this.serviceId,
     required this.serviceName,
     required this.staffId,
     required this.staffName,
@@ -16,6 +17,7 @@ class BookingSegment {
     required this.priceCents,
   });
 
+  final String serviceId;
   final String serviceName;
   final String staffId;
   final String staffName;
@@ -24,6 +26,7 @@ class BookingSegment {
   final int priceCents;
 
   factory BookingSegment.fromJson(Map<String, dynamic> j) => BookingSegment(
+    serviceId: j['service_id'] as String,
     serviceName: j['service_name'] as String,
     staffId: j['staff_id'] as String,
     staffName: j['staff_name'] as String,
@@ -56,6 +59,7 @@ class BookingDetail {
     required this.partySize,
     required this.isHomeVisit,
     required this.paymentMethod,
+    this.isSplit = false,
     this.address,
     this.clientName,
     this.isAccountHolder = false,
@@ -86,6 +90,9 @@ class BookingDetail {
   final List<String> allowedActions;
   final int partySize;
   final bool isHomeVisit;
+
+  /// Several steps with their own times or specialists.
+  final bool isSplit;
   final String paymentMethod;
   final String? address;
 
@@ -106,6 +113,9 @@ class BookingDetail {
   final DateTime? patchTestDate;
   final String? patchTestBookingId;
   final String? referencePhotoUrl;
+
+  /// When and with whom the visit starts. Offered times only hold while this stays the same.
+  (DateTime, int, String?) get slotKey => (date, startMinute, segments.isEmpty ? null : segments.first.staffId);
 
   /// When the last step finishes, for display.
   int get endMinute => segments.fold(
@@ -137,6 +147,7 @@ class BookingDetail {
       partySize: j['party_size'] as int? ?? 1,
       isHomeVisit: j['location_type'] == 'home',
       paymentMethod: j['payment_method'] as String? ?? '',
+      isSplit: j['visit_mode'] == 'split',
       address: address.isEmpty ? null : address,
       clientName: j['client_name'] as String?,
       isAccountHolder: j['client_is_account_holder'] as bool? ?? false,

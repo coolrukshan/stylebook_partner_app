@@ -4,10 +4,19 @@ import '../theme/sb_theme.dart';
 
 /// Secondary action: white pill with a strong border. Used beside a [SbPrimaryButton].
 class SbSecondaryButton extends StatelessWidget {
-  const SbSecondaryButton({super.key, required this.label, required this.onPressed, this.expand = true});
+  const SbSecondaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.expand = true,
+    this.compact = false,
+  });
   final String label;
   final VoidCallback? onPressed;
   final bool expand;
+
+  /// Narrower padding, for three buttons in one row.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +37,7 @@ class SbSecondaryButton extends StatelessWidget {
             child: Container(
               width: expand ? double.infinity : null,
               constraints: const BoxConstraints(minHeight: SbTokens.buttonHeight),
-              padding: const EdgeInsets.symmetric(horizontal: SbTokens.gap24),
+              padding: EdgeInsets.symmetric(horizontal: compact ? SbTokens.gap8 : SbTokens.gap24),
               child: Center(
                 widthFactor: expand ? null : 1,
                 heightFactor: 1,

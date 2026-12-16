@@ -5,10 +5,15 @@ enum BookingAction {
   decline('decline'),
   checkIn('check_in'),
   start('start'),
-  complete('complete');
+  complete('complete'),
+  move('move'),
+  noShow('no_show');
 
   const BookingAction(this.wire);
   final String wire;
+
+  /// Shown in the row under the main button.
+  bool get isSecondary => this == move || this == noShow;
 }
 
 /// Decline sends `{"reason": "..."}`, shown to the client.

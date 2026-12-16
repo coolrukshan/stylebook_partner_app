@@ -24,6 +24,11 @@ Future<void> pumpBooking(
   double textScale = 1,
   BookingSeed? seed,
   bool settle = true,
+  SessionUser user = _owner,
+  FakeAvailabilityRepository? availability,
+  FakeSalonInfoRepository? salonInfo,
+  FakeMessagingRepository? messaging,
+  DateTime? now,
 }) async {
   GoogleFonts.config.allowRuntimeFetching = false;
   tester.view.physicalSize = size;
@@ -33,8 +38,15 @@ Future<void> pumpBooking(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        currentUserProvider.overrideWithValue(_owner),
-        ...bookingTestOverrides(detail: repo, actions: actions),
+        currentUserProvider.overrideWithValue(user),
+        ...bookingTestOverrides(
+          detail: repo,
+          actions: actions,
+          availability: availability,
+          salonInfo: salonInfo,
+          messaging: messaging,
+          now: now,
+        ),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,

@@ -75,12 +75,16 @@ void main() {
   });
 
   group('visibleActions', () {
-    List<BookingAction> visible(String status, Role role, {String? staffId}) =>
-        visibleActions(BookingDetail.fromJson(detailJson(status: status)), _user(role, staffId: staffId));
+    // 9:00 on the salon's clock, before the 13:30 booking.
+    List<BookingAction> visible(String status, Role role, {String? staffId}) => visibleActions(
+      BookingDetail.fromJson(detailJson(status: status)),
+      _user(role, staffId: staffId),
+      salonNow: DateTime(2026, 10, 29, 9),
+    );
 
     test('follows allowed_actions and ignores ones the app does not handle yet', () {
       expect(visible('requested', Role.owner), [BookingAction.accept, BookingAction.decline]);
-      expect(visible('confirmed', Role.manager), [BookingAction.checkIn]);
+      expect(visible('confirmed', Role.manager), [BookingAction.checkIn, BookingAction.move]);
       expect(visible('checked_in', Role.owner), [BookingAction.start]);
       expect(visible('in_service', Role.owner), [BookingAction.complete]);
       expect(visible('completed', Role.owner), isEmpty);

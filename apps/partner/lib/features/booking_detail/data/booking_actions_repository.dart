@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:sb_api/sb_api.dart';
 
 import 'models/booking_action.dart';
+import 'models/move_request.dart';
 
 /// Result of an action. Today needs the status; booking detail redraws from [json].
 class BookingActionResult {
@@ -22,14 +23,25 @@ class BookingActionsRepository {
     String bookingId,
     BookingAction action, {
     String? reason,
+    MoveRequest? move,
     required String idempotencyKey,
   }) => wrapApiCall(() async {
     final res = await dio.post<Map<String, dynamic>>(
       '/v1/partner/bookings/$bookingId/${action.wire}',
-      data: action == BookingAction.decline && declineReasonSupported && reason != null ? {'reason': reason} : null,
+      data: switch (action) {
+        BookingAction.decline when declineReasonSupported && reason != null => {'reason': reason},
+        BookingAction.move => move!.toJson(),
+        // The API refuses a no-show without it. The screen has just asked the user.
+        BookingAction.noShow => {'confirm_fee': true},
+        _ => null,
+      },
       options: Options(headers: {'Idempotency-Key': idempotencyKey}),
     );
     final json = res.data!;
-    return BookingActionResult(bookingId: json['id'] as String? ?? bookingId, status: json['status'] as String, json: json);
+    return BookingActionResult(
+      bookingId: json['id'] as String? ?? bookingId,
+      status: json['status'] as String,
+      json: json,
+    );
   });
 }
