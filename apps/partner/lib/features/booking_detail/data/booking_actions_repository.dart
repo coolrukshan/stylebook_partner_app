@@ -3,14 +3,15 @@ import 'package:sb_api/sb_api.dart';
 
 import 'models/booking_action.dart';
 
-/// Result of an action: only what Today needs from `BookingDetailOut`.
+/// Result of an action. Today needs the status; booking detail redraws from [json].
 class BookingActionResult {
-  const BookingActionResult({required this.bookingId, required this.status});
+  const BookingActionResult({required this.bookingId, required this.status, this.json});
   final String bookingId;
   final String status;
+  final Map<String, dynamic>? json;
 }
 
-/// Shared with P-04. One call per attempt; the caller owns the idempotency key and reuses it
+/// Shared by Today and booking detail. One call per attempt; the caller owns the idempotency key and reuses it
 /// when retrying the same attempt. OTP_REQUIRED is handled by the Dio interceptor, not here.
 class BookingActionsRepository {
   BookingActionsRepository({required this.dio, this.declineReasonSupported = kDeclineReasonSupported});
@@ -29,6 +30,6 @@ class BookingActionsRepository {
       options: Options(headers: {'Idempotency-Key': idempotencyKey}),
     );
     final json = res.data!;
-    return BookingActionResult(bookingId: json['id'] as String? ?? bookingId, status: json['status'] as String);
+    return BookingActionResult(bookingId: json['id'] as String? ?? bookingId, status: json['status'] as String, json: json);
   });
 }

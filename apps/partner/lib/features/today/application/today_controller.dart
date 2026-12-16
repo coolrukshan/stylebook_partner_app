@@ -19,7 +19,7 @@ final bookingActionsRepositoryProvider = Provider<BookingActionsRepository>(
   (ref) => BookingActionsRepository(dio: ref.watch(dioProvider)),
 );
 
-/// Whether Decline can be offered. Off until the contract confirms how the reason is sent.
+/// Whether Decline can be offered.
 final declineEnabledProvider = Provider<bool>((ref) => kDeclineReasonSupported);
 
 final todayCacheProvider = Provider<TodayCache>((ref) => InMemoryTodayCache());

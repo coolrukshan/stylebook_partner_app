@@ -7,6 +7,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../booking_detail/data/models/booking_action.dart';
 import '../../application/request_card_controller.dart';
 import '../../data/models/today_models.dart';
+import '../open_today_booking.dart';
 import '../today_labels.dart';
 
 /// "In the chair now": Start for a checked-in booking, Complete for one in service.
@@ -61,7 +62,7 @@ class _InChairRow extends ConsumerWidget {
       'in_service' => BookingAction.complete,
       _ => null,
     };
-    final info = Column(
+    final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(item.clientName, style: context.text.titleMedium),
@@ -72,6 +73,7 @@ class _InChairRow extends ConsumerWidget {
         ),
       ],
     );
+    final info = InkWell(onTap: () => openTodayBooking(context, item), child: details);
     final button = action == null
         ? null
         : SbPrimaryButton(

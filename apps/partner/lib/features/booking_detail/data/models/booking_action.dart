@@ -1,5 +1,5 @@
 /// Actions on `POST /v1/partner/bookings/{id}/{action}`. The wire strings live here and only here.
-/// The contract types `action` as a free string (plan Gap 1); correct the values in one place.
+/// Declaration order is the order buttons appear in.
 enum BookingAction {
   accept('accept'),
   decline('decline'),
@@ -11,6 +11,5 @@ enum BookingAction {
   final String wire;
 }
 
-/// Decline needs a reason, but the contract has no body for it yet (plan Gap 1).
-/// While false, decline ships disabled. Flip once the backend confirms the body.
-const kDeclineReasonSupported = false;
+/// Decline sends `{"reason": "..."}`, shown to the client.
+const kDeclineReasonSupported = true;

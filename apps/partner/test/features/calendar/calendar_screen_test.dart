@@ -191,12 +191,11 @@ void main() {
       expect(find.byType(SbEmptyState), findsOneWidget);
     });
 
-    testWidgets('card and New booking say they are coming soon', (tester) async {
+    testWidgets('New booking says it is coming soon', (tester) async {
       await pumpCalendar(tester);
-      await tester.tap(tileOf('Shehan R.'));
+      await tester.tap(find.bySemanticsLabel('New booking'));
       await tester.pump();
       expect(find.text('Coming soon'), findsOneWidget);
-      expect(find.bySemanticsLabel('New booking'), findsOneWidget);
     });
 
     testWidgets('time off shows the reason', (tester) async {

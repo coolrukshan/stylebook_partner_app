@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:sb_ui/sb_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../booking_detail/presentation/booking_sheet.dart';
+import '../../../booking_detail/presentation/open_booking.dart';
 import '../../data/models/calendar_models.dart';
 import '../calendar_labels.dart';
 
-/// Booking detail is P-04; until then a tap says so.
-void openBooking(BuildContext context) => ScaffoldMessenger.of(context)
-  ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).comingSoon)));
+/// Opens the booking detail with what the calendar already knows.
+void openCalendarBooking(BuildContext context, CalendarBooking booking) => openBooking(
+  context,
+  booking.id,
+  seed: BookingSeed(clientName: booking.clientName, status: booking.status, line: booking.services.join(' + ')),
+);
 
 class CalendarTile extends StatelessWidget {
   const CalendarTile({super.key, required this.booking, required this.staffName, this.subtitle, this.compact = false});
@@ -32,7 +36,7 @@ class CalendarTile extends StatelessWidget {
       statusLabel: booking.status == 'requested' ? word : null,
       semanticLabel: '${booking.clientName}, $line, ${minuteText(booking.startMinute)}, $word',
       compact: compact,
-      onTap: () => openBooking(context),
+      onTap: () => openCalendarBooking(context, booking),
     );
   }
 }

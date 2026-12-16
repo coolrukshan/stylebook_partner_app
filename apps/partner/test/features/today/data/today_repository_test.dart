@@ -83,15 +83,10 @@ void main() {
     expect(req.data, isNull);
   });
 
-  test('decline sends the reason only when the contract supports it', () async {
+  test('decline sends the reason the client will see', () async {
     final a = _Adapter((_) => _json('{"id":"b-1","status":"declined"}'));
     await BookingActionsRepository(dio: Dio()..httpClientAdapter = a)
         .perform('b-1', BookingAction.decline, reason: 'Fully booked', idempotencyKey: 'k');
-    expect(a.requests.last.data, isNull);
-    await BookingActionsRepository(
-      dio: Dio()..httpClientAdapter = a,
-      declineReasonSupported: true,
-    ).perform('b-1', BookingAction.decline, reason: 'Fully booked', idempotencyKey: 'k');
     expect(a.requests.last.data, {'reason': 'Fully booked'});
   });
 
