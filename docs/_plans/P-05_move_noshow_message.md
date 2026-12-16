@@ -25,7 +25,7 @@
 - **Own-time block:** say that times overlapping the current booking are not listed. Do not add them client-side.
 - **Specialist selector:** wide screens only (spec §3); uses the staff list; an ineligible choice shows the API message.
 - **Message visibility:** `client_is_account_holder` and `user_id` is not the signed-in user. Otherwise the thread could be with a colleague or the wrong person.
-- **Roles:** specialists get no Move or No-show (no "manager rights" claim exists); Message on their own bookings.
+- **Roles:** specialists get no Move or No-show (no "manager rights" claim exists). "Message on their own bookings only" is coded but has no effect today: the session never sets `staff_id`, so a specialist sees Message on every booking. Every non-owner, managers included, is treated as a specialist (see BACKLOG decision 25).
 - **Call:** not built (no phone number in the API).
 - **Toasts:** "Booking moved", inline in the sheet (a snack bar would sit under the modal sheet). No "client notified" claim.
 - **Retries:** booking actions ignore `Idempotency-Key`; a lost no-show reply returns 409 and the booking is reloaded.
