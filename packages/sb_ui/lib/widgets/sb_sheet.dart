@@ -8,6 +8,7 @@ Future<T?> showSbSheet<T>(BuildContext context, {required WidgetBuilder builder}
   isScrollControlled: true,
   useSafeArea: true,
   backgroundColor: SbColors.surface,
+  showDragHandle: false, // drawn below
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(SbTokens.rSheet))),
   builder: (ctx) => Padding(
     padding: EdgeInsets.fromLTRB(

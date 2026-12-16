@@ -7,6 +7,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../application/request_card_controller.dart';
 import '../../application/today_controller.dart';
 import '../../data/models/today_models.dart';
+import '../open_today_booking.dart';
 import '../today_labels.dart';
 import 'decline_panel.dart';
 
@@ -55,7 +56,7 @@ class RequestCard extends ConsumerWidget {
         if (isNext) Text(l10n.nextBookingLabel, style: context.text.labelSmall!.copyWith(color: SbColors.amberDark)),
       ],
     );
-    final details = Column(
+    final summary = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
@@ -79,6 +80,8 @@ class RequestCard extends ConsumerWidget {
           Text(l10n.expiresIn(timeUntil(item.expiresAt!, now)), style: context.text.bodySmall),
       ],
     );
+
+    final details = InkWell(onTap: () => openTodayBooking(context, item), child: summary);
 
     return SbCard(
       highlight: isNext || (highlightToday && day.isToday),

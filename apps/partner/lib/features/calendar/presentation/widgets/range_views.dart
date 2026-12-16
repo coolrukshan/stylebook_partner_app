@@ -130,7 +130,7 @@ class BookingTable extends StatelessWidget {
   DataRow _bookingRow(BuildContext context, DateTime date, CalendarEntry entry) {
     final l10n = AppLocalizations.of(context);
     return DataRow(
-      onSelectChanged: (_) => openBooking(context),
+      onSelectChanged: (_) => openCalendarBooking(context, entry.booking),
       cells: [
         DataCell(Text('${dayText(date)}, ${minuteText(entry.booking.startMinute)}')),
         DataCell(Text(entry.booking.clientName)),

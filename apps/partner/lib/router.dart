@@ -8,6 +8,7 @@ import 'features/auth/presentation/change_password_screen.dart';
 import 'features/auth/presentation/session_loading_screen.dart';
 import 'features/auth/presentation/sign_in_screen.dart';
 import 'features/auth/presentation/verify_code_screen.dart';
+import 'features/booking_detail/presentation/booking_page.dart';
 import 'features/calendar/presentation/calendar_screen.dart';
 import 'features/today/presentation/today_screen.dart';
 import 'l10n/app_localizations.dart';
@@ -85,6 +86,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: kSignInPath, builder: (context, state) => const SignInScreen()),
       GoRoute(path: kVerifyPath, builder: (context, state) => const VerifyCodeScreen()),
       GoRoute(path: kChangePasswordPath, builder: (context, state) => const ChangePasswordScreen()),
+      GoRoute(
+        path: kBookingPath,
+        builder: (context, state) => BookingPage(bookingId: state.pathParameters['id']!),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => PartnerShell(navigationShell: navigationShell),
         branches: [

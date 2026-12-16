@@ -4,18 +4,16 @@ import 'package:sb_ui/sb_ui.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../data/models/today_models.dart';
+import '../open_today_booking.dart';
 import '../today_labels.dart';
 
 /// "Up next": time, client, service and status, with a Calendar link.
 class UpNextSection extends StatelessWidget {
-  const UpNextSection({super.key, required this.items, required this.timeZone, required this.onCalendar, this.onOpen, this.nextId});
+  const UpNextSection({super.key, required this.items, required this.timeZone, required this.onCalendar, this.nextId});
   final String? nextId;
   final List<UpNextItem> items;
   final String timeZone;
   final VoidCallback onCalendar;
-
-  /// Opens the booking detail (P-04). Null until that screen exists.
-  final ValueChanged<UpNextItem>? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +49,7 @@ class UpNextSection extends StatelessWidget {
     );
     final status = SbStatusPill(sbStatusFromWire(item.status));
     return InkWell(
-      onTap: onOpen == null ? null : () => onOpen!(item),
+      onTap: () => openTodayBooking(context, item),
       child: isLargeText(context)
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,

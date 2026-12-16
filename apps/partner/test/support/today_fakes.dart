@@ -135,6 +135,9 @@ class FakeBookingActionsRepository implements BookingActionsRepository {
 
   Object? error;
   String status = 'confirmed';
+
+  /// The booking returned with the result, for screens that redraw from it.
+  Map<String, dynamic>? json;
   Future<void>? gate;
   final calls = <({String id, BookingAction action, String? reason, String key})>[];
 
@@ -148,7 +151,7 @@ class FakeBookingActionsRepository implements BookingActionsRepository {
     calls.add((id: bookingId, action: action, reason: reason, key: idempotencyKey));
     if (gate != null) await gate;
     if (error != null) throw error!;
-    return BookingActionResult(bookingId: bookingId, status: status);
+    return BookingActionResult(bookingId: bookingId, status: status, json: json);
   }
 }
 

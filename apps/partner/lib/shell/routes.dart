@@ -10,6 +10,7 @@ const kCalendarPath = '/calendar';
 const kStaffPath = '/staff';
 const kGalleryPath = '/gallery';
 const kMorePath = '/more';
+const kBookingPath = '/booking/:id';
 
 /// Table of routes and their permitted roles. The nav hides destinations with the same table.
 /// Paths missing from this table default to allowing all authenticated roles.
