@@ -18,7 +18,7 @@
 | P-01f | P-01 follow-ups: check which of note 10 (P-01e) and the P-01d row remain open, then fix | S | 1 | todo | feature/p01-follow-ups | None | dev |
 | P-02f | P-02 follow-ups from note 19: first-review minor findings, Check in button (in P-04) | S | 1 | todo | feature/p02-follow-ups | Payment method, reschedule and salon area await the API | dev |
 | P-04 | Booking detail (Side panel / bottom sheet) | M | 1 | done (re-reviewed, merged into dev 2026-12-16, not pushed); live backend untested | feature/p04-booking-detail | Backend branch `feature/partner-booking-detail` (StylebookAPI) must be merged and the container rebuilt; no client phone (spec 06), so no Call; Move/No-show built in P-05 | dev |
-| P-05 | Move / no-show / message | M | 1 | built, awaiting review; live backend untested | feature/p05-move-noshow-message | Backend gaps in decision 25; no Call | dev |
+| P-05 | Move / no-show / message | M | 1 | review fixes done, awaiting re-review; live backend untested | feature/p05-move-noshow-message | Backend gaps in decision 25; no Call | dev |
 | P-06 | New booking (Walk-in/client modal/sheet) | M | 1 | spec | feature/p06-new-booking | No endpoint for which staff do a service (spec G1). Plan stale: uses deleted `Phone.toE164`; differs from spec on specialists creating bookings | dev |
 | P-09 | Staff list (Today's status) | M | 2 | spec | feature/p09-staff | P-01 | dev |
 | P-10 | Add staff | M | 2 | spec | feature/p10-add-staff | P-09 | dev |
