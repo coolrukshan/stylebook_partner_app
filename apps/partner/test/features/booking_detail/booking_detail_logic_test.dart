@@ -239,6 +239,30 @@ void main() {
       });
     }
 
+    test('a refresh during the refetch after a conflict keeps the reason', () async {
+      final n = await open([detailJson(), detailJson(status: 'cancelled')]);
+      actions.error = const ApiError(message: 'Already cancelled', code: 'INVALID_TRANSITION', status: 409);
+      final gate = Completer<void>();
+      repo.gate = gate.future;
+      final action = n.perform(BookingAction.checkIn);
+      await pumpEventQueue();
+      repo.gate = null;
+      await n.reload();
+      gate.complete();
+      await action;
+      expect(state().detail.status, 'cancelled');
+      expect(state().failure, 'Already cancelled');
+      expect(state().updatedElsewhere, isFalse);
+    });
+
+    for (final status in [403, 404]) {
+      test('a $status removes the offline copy', () async {
+        final n = await open([detailJson(), ApiError(message: 'x', code: 'X', status: status)]);
+        await n.reload();
+        expect(c.read(bookingDetailCacheProvider), isEmpty);
+      });
+    }
+
     test('offline keeps the last answer and marks it stale', () async {
       final n = await open([detailJson(), const ApiError(message: 'off', code: 'OFFLINE', isOffline: true)]);
       await n.reload();

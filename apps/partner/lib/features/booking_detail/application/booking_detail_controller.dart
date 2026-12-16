@@ -88,6 +88,10 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
   /// Bumped by every refresh and action. An answer asked for under an older number is out of date.
   var _generation = 0;
 
+  /// The reason an action failed, until a refetch has shown it: a plain refresh may overtake
+  /// the one that was started to carry it.
+  String? _pendingFailure;
+
   String get _cacheKey => '${ref.read(currentUserProvider)?.salonId}:$bookingId';
 
   @override
@@ -108,6 +112,7 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
       if (generation == _generation) cache[_cacheKey] = detail;
       return BookingDetailState(detail);
     } on ApiError catch (e) {
+      if (e.status == 404 || e.status == 403) cache.remove(_cacheKey);
       final cached = e.isOffline ? cache[_cacheKey] : null;
       if (cached == null) rethrow;
       return BookingDetailState(cached, isStale: true);
@@ -121,16 +126,19 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
     // While loading, the load in flight is already the newest answer.
     if (state.isLoading || before?.busy != null) return;
     final generation = ++_generation;
+    _pendingFailure = failure ?? _pendingFailure;
     try {
       final next = await _fetch(generation);
       if (!ref.mounted || generation != _generation) return;
       final changed = before != null && before.detail.status != next.detail.status;
+      final message = _pendingFailure;
+      _pendingFailure = null;
       state = AsyncData(
         BookingDetailState(
           next.detail,
           isStale: next.isStale,
-          failure: failure,
-          updatedElsewhere: failure == null && changed,
+          failure: message,
+          updatedElsewhere: message == null && changed,
         ),
       );
     } catch (e, st) {
@@ -150,6 +158,7 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
     final before = state.value;
     if (before == null || before.busy != null) return;
     _generation++;
+    _pendingFailure = null;
     state = AsyncData(before.withBusy(action));
     final last = _attempt;
     final key = last != null && last.action == action && last.reason == reason ? last.key : ref.read(uuidProvider).v4();
