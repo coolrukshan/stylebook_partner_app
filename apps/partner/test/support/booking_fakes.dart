@@ -148,6 +148,7 @@ class FakeSalonInfoRepository implements SalonInfoRepository {
   final List<StaffOption> staffList;
   var percentCalls = 0;
   var staffCalls = 0;
+  Future<void>? gate;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -155,6 +156,7 @@ class FakeSalonInfoRepository implements SalonInfoRepository {
   @override
   Future<int> noShowFeePercent() async {
     percentCalls++;
+    if (gate != null) await gate;
     final p = percent;
     if (p is int) return p;
     throw p;
@@ -226,6 +228,7 @@ List<Override> bookingTestOverrides({
   FakeAvailabilityRepository? availability,
   FakeSalonInfoRepository? salonInfo,
   FakeMessagingRepository? messaging,
+  Duration? messagePoll,
   DateTime? now,
 }) => [
   bookingDetailRepositoryProvider.overrideWithValue(detail ?? FakeBookingDetailRepository()),
@@ -233,6 +236,6 @@ List<Override> bookingTestOverrides({
   availabilityRepositoryProvider.overrideWithValue(availability ?? FakeAvailabilityRepository()),
   salonInfoRepositoryProvider.overrideWithValue(salonInfo ?? FakeSalonInfoRepository()),
   messagingRepositoryProvider.overrideWithValue(messaging ?? FakeMessagingRepository()),
-  messagePollIntervalProvider.overrideWithValue(null),
+  messagePollIntervalProvider.overrideWithValue(messagePoll),
   ...todayTestOverrides(actions: actions, today: today, now: now),
 ];

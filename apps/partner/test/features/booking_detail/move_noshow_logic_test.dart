@@ -256,6 +256,17 @@ void main() {
       expect(actions.calls[2].key, isNot(actions.calls[0].key));
     });
 
+    test('a change of specialist alone counts as an update', () async {
+      final n = await open([
+        detailJson(),
+        detailJson(
+          segments: [segmentJson(staff: 'Kasun', staffId: 'st-2')],
+        ),
+      ]);
+      await n.reload();
+      expect(c.read(provider).requireValue.updatedElsewhere, isTrue);
+    });
+
     for (final (status, cached) in [(404, false), (403, true)]) {
       test('an action answering $status ${cached ? 'keeps' : 'removes'} the offline copy', () async {
         final n = await open([detailJson(), offline]);

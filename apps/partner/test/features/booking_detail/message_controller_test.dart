@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sb_core/sb_core.dart';
@@ -121,6 +122,42 @@ void main() {
     await n.poll();
     expect(state().offline, isFalse);
     expect(state().error, isNull);
+  });
+
+  test('a message found by a refresh is not sent again under the old key', () async {
+    final n = await open();
+    repo.sendError = ApiError.server('down', 500);
+    await n.send('hello');
+    repo.pages = {
+      null: MessagePage([chatMessage('9', 'hello', role: 'salon', senderId: 'u-1')], null),
+    };
+    await n.poll();
+    expect(state().error, isNull);
+    repo.sendError = null;
+    await n.send('hello');
+    expect(repo.sent[1].key, isNot(repo.sent[0].key));
+  });
+
+  testWidgets('polling stops while the app is hidden', (tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        currentUserProvider.overrideWithValue(_owner),
+        ...bookingTestOverrides(messaging: repo, messagePoll: const Duration(seconds: 1)),
+      ],
+    );
+    container.listen(provider, (_, _) {});
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(repo.listed, hasLength(2));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await tester.pump(const Duration(seconds: 5));
+    expect(repo.listed, hasLength(2));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(repo.listed, hasLength(3));
+    container.dispose();
   });
 
   test('429 blocks sending for the time the API asks', () async {

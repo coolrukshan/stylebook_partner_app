@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sb_core/sb_core.dart';
 
@@ -25,6 +26,7 @@ class MessageState {
     this.blocked = false,
     this.error,
     this.pageError,
+    this.delivered,
   });
 
   final String threadId;
@@ -46,6 +48,9 @@ class MessageState {
   /// Why the last send failed.
   final ApiError? error;
 
+  /// Text whose send seemed to fail but which a refresh then found in the thread.
+  final String? delivered;
+
   /// Why older messages could not be loaded.
   final ApiError? pageError;
 
@@ -58,6 +63,7 @@ class MessageState {
     bool? blocked,
     ApiError? Function()? error,
     ApiError? Function()? pageError,
+    String? Function()? delivered,
   }) => MessageState(
     threadId: threadId,
     messages: messages ?? this.messages,
@@ -68,6 +74,7 @@ class MessageState {
     blocked: blocked ?? this.blocked,
     error: error == null ? this.error : error(),
     pageError: pageError == null ? this.pageError : pageError(),
+    delivered: delivered == null ? this.delivered : delivered(),
   );
 }
 
@@ -94,12 +101,41 @@ class MessageController extends AsyncNotifier<MessageState> {
     if (salonId == null) throw ApiError.server();
     final every = ref.watch(messagePollIntervalProvider);
     if (every != null) {
-      final timer = Timer.periodic(every, (_) => poll());
-      ref.onDispose(timer.cancel);
+      // Fetching marks messages read, so nothing is fetched while nobody can see them.
+      final timer = Timer.periodic(every, (_) {
+        if (_appVisible) poll();
+      });
+      final lifecycle = AppLifecycleListener(onShow: poll);
+      ref.onDispose(() {
+        timer.cancel();
+        lifecycle.dispose();
+      });
     }
     final threadId = await _repo.openThread(salonId: salonId, userId: userId);
     final page = await _repo.messages(threadId);
     return MessageState(threadId: threadId, messages: page.items, nextCursor: page.nextCursor);
+  }
+
+  static bool get _appVisible => switch (WidgetsBinding.instance.lifecycleState) {
+    AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => false,
+    _ => true,
+  };
+
+  /// Edited text is a new message.
+  void textChanged(String text) {
+    if (state.value?.sending ?? false) return;
+    if (_attempt?.text != text.trim()) _attempt = null;
+  }
+
+  /// Whether [page] holds the unsent text as a message of ours that was not there before.
+  bool _arrived(MessagePage page, List<ChatMessage> known) {
+    final text = _attempt?.text;
+    if (text == null) return false;
+    final userId = ref.read(currentUserProvider)?.id;
+    final ids = {for (final m in known) m.id};
+    return page.items.any(
+      (m) => !ids.contains(m.id) && m.senderRole == 'salon' && m.senderId == userId && m.content == text,
+    );
   }
 
   Future<void> retry() async {
@@ -114,12 +150,16 @@ class MessageController extends AsyncNotifier<MessageState> {
       final page = await _repo.messages(before.threadId);
       if (!ref.mounted) return;
       final now = state.requireValue;
+      final arrived = _arrived(page, now.messages);
+      final text = _attempt?.text;
+      if (arrived) _attempt = null;
       state = AsyncData(
         now.copyWith(
           messages: _merge(now.messages, page.items),
           offline: false,
-          // Back online: the unsent text is still in the field.
-          error: now.error?.isOffline ?? false ? () => null : null,
+          // Back online, or the message did get there.
+          error: arrived || (now.error?.isOffline ?? false) ? () => null : null,
+          delivered: arrived ? () => text : null,
         ),
       );
     } on ApiError catch (e) {
@@ -157,7 +197,7 @@ class MessageController extends AsyncNotifier<MessageState> {
     if (before == null || content.isEmpty || before.sending || before.blocked) return false;
     final attempt = _attempt?.text == content ? _attempt! : (text: content, key: ref.read(uuidProvider).v4());
     _attempt = attempt;
-    state = AsyncData(before.copyWith(sending: true, error: () => null));
+    state = AsyncData(before.copyWith(sending: true, error: () => null, delivered: () => null));
     final keepAlive = ref.keepAlive(); // closing the thread must not drop the outcome
     try {
       final message = await _repo.send(before.threadId, content: content, idempotencyKey: attempt.key);

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:sb_core/sb_core.dart';
 import 'package:sb_ui/sb_ui.dart';
+import 'package:stylebook_partner/features/booking_detail/application/message_controller.dart';
 import 'package:stylebook_partner/features/booking_detail/data/messaging_repository.dart';
 
 import '../../support/booking_fakes.dart';
@@ -78,6 +80,52 @@ void main() {
     expect(find.text('Server down'), findsNothing);
     expect(find.byType(SbMessageBubble), findsOneWidget);
     expect(tester.widget<TextFormField>(find.byType(TextFormField)).controller!.text, isEmpty);
+  });
+
+  testWidgets('Retry waits out a 429', (tester) async {
+    final messaging = FakeMessagingRepository()
+      ..sendError = const ApiError(message: 'Slow down', status: 429, retryAfter: 60);
+    await _open(tester, messaging);
+    await tester.enterText(find.byType(TextFormField), 'Hello');
+    await tester.pump();
+    await tester.tap(_send);
+    await tester.pumpAndSettle();
+    expect(find.text('Slow down'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    await tester.pump(const Duration(seconds: 61));
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('a lost reply that a refresh finds empties the field', (tester) async {
+    final messaging = FakeMessagingRepository()..sendError = ApiError.server('Server down', 500);
+    await _open(tester, messaging);
+    await tester.enterText(find.byType(TextFormField), 'Hello');
+    await tester.pump();
+    await tester.tap(_send);
+    await tester.pumpAndSettle();
+    messaging.pages = {
+      null: MessagePage([chatMessage('9', 'Hello', role: 'salon', senderId: 'u-1')], null),
+    };
+    final container = ProviderScope.containerOf(tester.element(find.byType(SbComposer)));
+    await container.read(messageProvider('cu-1').notifier).poll();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(find.byType(TextFormField)).controller!.text, isEmpty);
+    expect(find.text('Server down'), findsNothing);
+    expect(find.byType(SbMessageBubble), findsOneWidget);
+  });
+
+  testWidgets('editing the text makes it a new message', (tester) async {
+    final messaging = FakeMessagingRepository()..sendError = ApiError.server('Server down', 500);
+    await _open(tester, messaging);
+    for (final text in ['Hello', 'Hello!', 'Hello']) {
+      await tester.enterText(find.byType(TextFormField), text);
+      await tester.pump();
+      if (text == 'Hello') {
+        await tester.tap(_send);
+        await tester.pumpAndSettle();
+      }
+    }
+    expect(messaging.sent[1].key, isNot(messaging.sent[0].key));
   });
 
   testWidgets('a client that cannot be messaged is said plainly', (tester) async {

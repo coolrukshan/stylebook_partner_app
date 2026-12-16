@@ -75,7 +75,8 @@ class _BookingSheetState extends ConsumerState<BookingSheet> {
     ref.invalidate(freeSlotsProvider);
     if (ok) {
       setState(() {
-        _panel = _Panel.none;
+        // Something else may have been opened while the move was on its way.
+        if (_panel == _Panel.move) _panel = _Panel.none;
         _moved = true;
       });
     }
@@ -118,10 +119,12 @@ class _BookingSheetState extends ConsumerState<BookingSheet> {
     final provider = bookingDetailProvider(widget.bookingId);
     ref.listen(provider, (previous, next) {
       _closeIfUnavailable(next);
+      // "Booking moved" is about the last thing done.
+      if (_moved && next.value?.busy != null) setState(() => _moved = false);
       // The booking moved under us: the offered times are no longer right.
       final a = previous?.value?.detail;
       final b = next.value?.detail;
-      if (a != null && b != null && (a.date != b.date || a.startMinute != b.startMinute)) {
+      if (a != null && b != null && a.slotKey != b.slotKey) {
         ref.invalidate(freeSlotsProvider);
       }
     });
@@ -261,8 +264,8 @@ class _BookingSheetState extends ConsumerState<BookingSheet> {
 
     final Widget? panel = switch (_panel) {
       _Panel.move when canMove => MovePanel(
-        // A fresh panel if the booking moved.
-        key: ValueKey((booking.date, booking.startMinute)),
+        // A fresh panel if the booking moved or changed specialist.
+        key: ValueKey(booking.slotKey),
         booking: booking,
         today: DateTime(salonNow.year, salonNow.month, salonNow.day),
         busy: state.busy == BookingAction.move,
@@ -277,6 +280,8 @@ class _BookingSheetState extends ConsumerState<BookingSheet> {
         onBack: () => _show(_Panel.none),
       ),
       _Panel.message when messageable => MessageThread(
+        // Keeps the draft when something appears above it.
+        key: ValueKey(booking.userId),
         userId: booking.userId,
         name: name,
         onClose: () => _show(_Panel.none),

@@ -25,8 +25,14 @@ class NoShowPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final percent = ref.watch(noShowPercentProvider).value;
-    final confirm = SbDangerButton(label: l10n.confirmNoShow, loading: busy, onPressed: enabled ? onConfirm : null);
+    final rules = ref.watch(noShowPercentProvider);
+    final percent = rules.value;
+    // Not before the fee has been shown; a failed request leaves it out and does not block.
+    final confirm = SbDangerButton(
+      label: l10n.confirmNoShow,
+      loading: busy || rules.isLoading,
+      onPressed: enabled ? onConfirm : null,
+    );
     final back = SbSecondaryButton(label: l10n.back, onPressed: busy ? null : onBack);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

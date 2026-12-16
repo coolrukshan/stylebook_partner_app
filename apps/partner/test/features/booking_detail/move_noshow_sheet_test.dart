@@ -27,6 +27,12 @@ Finder _chip(String label) => find.widgetWithText(SbChoiceChip, label);
 Finder _primary(String label) => find.widgetWithText(SbPrimaryButton, label);
 Finder get _confirmNoShow => find.widgetWithText(SbDangerButton, 'Confirm no-show');
 
+Future<void> _resume(WidgetTester tester) async {
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
@@ -172,6 +178,62 @@ void main() {
       expect(find.textContaining('add-ons or options'), findsOneWidget);
     });
 
+    testWidgets('a specialist changed elsewhere is not moved back', (tester) async {
+      final repo = FakeBookingDetailRepository([
+        detailJson(),
+        detailJson(
+          segments: [segmentJson(staff: 'Kasun', staffId: 'st-2')],
+        ),
+      ]);
+      final availability = FakeAvailabilityRepository();
+      final actions = FakeBookingActionsRepository()..json = detailJson();
+      await pumpBooking(tester, repo: repo, availability: availability, actions: actions);
+      await _tap(tester, _secondary('Move'));
+      await _resume(tester);
+      expect(find.text('Free times for Kasun today'), findsOneWidget);
+      expect(availability.calls.last.staffId, 'st-2');
+      await _tap(tester, _chip('4:00 PM'));
+      await _tap(tester, _primary('Move booking'));
+      expect(actions.moves.single!.staffId, isNull);
+    });
+
+    testWidgets('a move that finishes late leaves a message draft alone', (tester) async {
+      final gate = Completer<void>();
+      final actions = FakeBookingActionsRepository()
+        ..gate = gate.future
+        ..json = detailJson(
+          segments: [segmentJson(start: '14:30')],
+          extra: {'start_time': '14:30'},
+        );
+      await pumpBooking(tester, repo: FakeBookingDetailRepository(), actions: actions, size: const Size(1280, 900));
+      await _tap(tester, _secondary('Move'));
+      await _tap(tester, _chip('2:30 PM'));
+      await tester.ensureVisible(_primary('Move booking'));
+      await tester.tap(_primary('Move booking'));
+      await tester.pump();
+      await tester.ensureVisible(_secondary('Message'));
+      await tester.tap(_secondary('Message'));
+      await tester.pump();
+      await tester.pump();
+      await tester.enterText(find.byType(TextFormField), 'Half written');
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Booking moved'), findsOneWidget);
+      expect(find.text('Half written'), findsOneWidget);
+    });
+
+    testWidgets('the moved note goes with the next action', (tester) async {
+      final actions = FakeBookingActionsRepository()..json = detailJson();
+      await pumpBooking(tester, repo: FakeBookingDetailRepository(), actions: actions);
+      await _tap(tester, _secondary('Move'));
+      await _tap(tester, _chip('2:30 PM'));
+      await _tap(tester, _primary('Move booking'));
+      expect(find.text('Booking moved'), findsOneWidget);
+      actions.json = detailJson(status: 'checked_in');
+      await _tap(tester, _primary('Check in'));
+      expect(find.text('Booking moved'), findsNothing);
+    });
+
     testWidgets('a wide screen can move to another specialist', (tester) async {
       final availability = FakeAvailabilityRepository();
       final actions = FakeBookingActionsRepository()..json = detailJson();
@@ -251,7 +313,26 @@ void main() {
       );
       await _tap(tester, _secondary('No-show'));
       expect(find.textContaining('%'), findsNothing);
-      expect(_confirmNoShow, findsOneWidget);
+      expect(tester.widget<SbDangerButton>(_confirmNoShow).onPressed, isNotNull);
+    });
+
+    testWidgets('cannot be confirmed before the fee is shown', (tester) async {
+      final gate = Completer<void>();
+      final salon = FakeSalonInfoRepository()..gate = gate.future;
+      final actions = FakeBookingActionsRepository();
+      await pumpBooking(tester, repo: FakeBookingDetailRepository(), salonInfo: salon, actions: actions, now: _started);
+      await tester.ensureVisible(_secondary('No-show'));
+      await tester.tap(_secondary('No-show'));
+      await tester.pump();
+      final button = tester.widget<SbDangerButton>(find.byType(SbDangerButton));
+      expect(button.loading, isTrue);
+      await tester.ensureVisible(find.byType(SbDangerButton));
+      await tester.tap(find.byType(SbDangerButton), warnIfMissed: false);
+      expect(actions.calls, isEmpty);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Fee: up to 50% of the booking'), findsOneWidget);
+      expect(tester.widget<SbDangerButton>(find.byType(SbDangerButton)).onPressed, isNotNull);
     });
 
     testWidgets('a salon with no fee says so', (tester) async {

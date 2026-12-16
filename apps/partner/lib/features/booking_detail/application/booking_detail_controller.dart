@@ -185,8 +185,7 @@ class BookingDetailController extends AsyncNotifier<BookingDetailState> {
     }
   }
 
-  static bool _differs(BookingDetail a, BookingDetail b) =>
-      a.status != b.status || a.date != b.date || a.startMinute != b.startMinute;
+  static bool _differs(BookingDetail a, BookingDetail b) => a.status != b.status || a.slotKey != b.slotKey;
 
   Future<void> retry() async {
     state = const AsyncLoading();

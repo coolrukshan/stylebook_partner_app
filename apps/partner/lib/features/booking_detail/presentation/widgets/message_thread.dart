@@ -28,6 +28,12 @@ class _MessageThreadState extends ConsumerState<MessageThread> {
   final _text = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _text.addListener(() => ref.read(messageProvider(widget.userId).notifier).textChanged(_text.text));
+  }
+
+  @override
   void dispose() {
     _text.dispose();
     super.dispose();
@@ -70,6 +76,10 @@ class _MessageThreadState extends ConsumerState<MessageThread> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final provider = messageProvider(widget.userId);
+    ref.listen(provider, (previous, next) {
+      final delivered = next.value?.delivered;
+      if (delivered != null && delivered != previous?.value?.delivered && _text.text.trim() == delivered) _text.clear();
+    });
     final value = ref.watch(provider);
     final state = value.isLoading ? null : value.value;
 
@@ -139,7 +149,12 @@ class _MessageThreadState extends ConsumerState<MessageThread> {
         if (state != null) ...[
           const SizedBox(height: SbTokens.gap8),
           if (state.error case final error?) ...[
-            SbErrorBanner(message: _errorText(l10n, error), retryLabel: l10n.retry, onRetry: _send),
+            // No Retry while the API asks to wait: it would do nothing.
+            SbErrorBanner(
+              message: _errorText(l10n, error),
+              retryLabel: l10n.retry,
+              onRetry: state.blocked ? null : _send,
+            ),
             const SizedBox(height: SbTokens.gap8),
           ] else if (state.offline) ...[
             SbErrorBanner(message: l10n.messageOffline),

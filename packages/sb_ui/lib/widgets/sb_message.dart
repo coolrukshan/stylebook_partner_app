@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../theme/sb_theme.dart';
-import 'sb_buttons.dart';
 import 'sb_text_field.dart';
 
 /// One chat message. [mine] sits right on amber tint; [system] notes are centred and plain.

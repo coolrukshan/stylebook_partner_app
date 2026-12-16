@@ -114,6 +114,9 @@ class BookingDetail {
   final String? patchTestBookingId;
   final String? referencePhotoUrl;
 
+  /// When and with whom the visit starts. Offered times only hold while this stays the same.
+  (DateTime, int, String?) get slotKey => (date, startMinute, segments.isEmpty ? null : segments.first.staffId);
+
   /// When the last step finishes, for display.
   int get endMinute => segments.fold(
     startMinute,
